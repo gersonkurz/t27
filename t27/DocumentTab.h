@@ -26,6 +26,8 @@ namespace T27
         bool isDirty = false;
         bool largeFileMode = false;
         bool isLoading = false;
+        bool isFiltered = false;
+        int filteredVisibleLines = 0;
         std::shared_ptr<std::atomic<bool>> cancelLoad;
     };
 }

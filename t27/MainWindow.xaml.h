@@ -39,6 +39,7 @@ namespace winrt::T27::implementation
         void OnShowReplaceClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnFindNextClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnFindPrevClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnClearLineFilterClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
 
         void OnToggleWordWrapClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnToggleWordWrapToolbarClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
@@ -110,6 +111,8 @@ namespace winrt::T27::implementation
         bool ReplaceCurrent(std::wstring *statusOut = nullptr);
         int ReplaceAll(std::wstring *statusOut = nullptr);
         int MarkAllMatches(std::wstring *statusOut = nullptr);
+        int FilterMatchingLines(std::wstring *statusOut = nullptr);
+        void ClearLineFilter(std::wstring *statusOut = nullptr);
 
         HWND GetWindowHwnd() noexcept;
         std::wstring ShowOpenFileDialog();
@@ -139,6 +142,7 @@ namespace winrt::T27::implementation
 
         // Modeless tool windows
         winrt::Microsoft::UI::Xaml::Window m_findWindow{ nullptr };
+        bool m_findWindowIsReplace = false;
         winrt::Microsoft::UI::Xaml::Controls::TextBox m_findWindowInput{ nullptr };
         winrt::Microsoft::UI::Xaml::Controls::TextBox m_replaceWindowInput{ nullptr };
         winrt::Microsoft::UI::Xaml::Window m_themesWindow{ nullptr };

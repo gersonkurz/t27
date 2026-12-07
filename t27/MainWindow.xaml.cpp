@@ -788,6 +788,7 @@ int main()
         {
             StatusText().Text(L"No open document");
             LargeFileBadge().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
+            FilterBadge().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
             FileSizeText().Text(L"");
             EncodingText().Text(L"");
             EolText().Text(L"");
@@ -813,6 +814,16 @@ int main()
             tab->largeFileMode
                 ? winrt::Microsoft::UI::Xaml::Visibility::Visible
                 : winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
+
+        if (tab->isFiltered)
+        {
+            FilterBadge().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Visible);
+            FilterBadgeText().Text(std::format(L"FILTERED ({} / {} lines)", tab->filteredVisibleLines, sci.LineCount()));
+        }
+        else
+        {
+            FilterBadge().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
+        }
 
         FileSizeText().Text(winrt::to_hstring(::T27::FormatFileSize(tab->fileSizeBytes)));
         EncodingText().Text(winrt::to_hstring(::T27::EncodingDisplayName(tab->encoding)));
@@ -1072,6 +1083,124 @@ int main()
         return count;
     }
 
+    int MainWindow::FilterMatchingLines(std::wstring *statusOut)
+    {
+        auto tab = ActiveTab();
+        if (!tab || !tab->editor)
+        {
+            return 0;
+        }
+        const std::string needle = EffectivePattern(m_findState.findText);
+        if (needle.empty())
+        {
+            ClearLineFilter(statusOut);
+            return 0;
+        }
+
+        auto &sci = tab->editor->Call();
+        const Scintilla::Line lineCount = sci.LineCount();
+        if (lineCount <= 0)
+        {
+            return 0;
+        }
+
+        // First restore all lines so we filter cleanly from the full document.
+        sci.ShowLines(0, lineCount - 1);
+
+        // Find all matching line numbers using Scintilla's search engine (supports Regex, Match Case, Whole Word, Backslash).
+        std::vector<uint8_t> lineMatches(static_cast<size_t>(lineCount), 0);
+        sci.SetSearchFlags(BuildFindFlags());
+        const Scintilla::Position docLen = sci.Length();
+        Scintilla::Position pos = 0;
+        int matchLineCount = 0;
+        Scintilla::Line firstMatchLine = -1;
+
+        while (pos < docLen)
+        {
+            sci.SetTargetRange(pos, docLen);
+            const Scintilla::Position found = sci.SearchInTarget(needle);
+            if (found < 0)
+            {
+                break;
+            }
+            const Scintilla::Position matchEnd = sci.TargetEnd();
+            const Scintilla::Line startLine = sci.LineFromPosition(found);
+            const Scintilla::Line endLine = sci.LineFromPosition(matchEnd > found ? matchEnd - 1 : found);
+            for (Scintilla::Line ln = startLine; ln <= endLine && ln < lineCount; ++ln)
+            {
+                if (!lineMatches[static_cast<size_t>(ln)])
+                {
+                    lineMatches[static_cast<size_t>(ln)] = 1;
+                    ++matchLineCount;
+                    if (firstMatchLine < 0) firstMatchLine = ln;
+                }
+            }
+            // Jump to the start of the next line after endLine so we don't rescan the same line
+            const Scintilla::Position nextPos = (endLine + 1 < lineCount)
+                ? sci.PositionFromLine(endLine + 1)
+                : docLen;
+            pos = std::max<Scintilla::Position>(nextPos, matchEnd > found ? matchEnd : found + 1);
+        }
+
+        // Hide contiguous runs of non-matching lines.
+        // Note: Scintilla requires line 0 to remain visible, so hide ranges start at line >= 1.
+        Scintilla::Line hideStart = -1;
+        for (Scintilla::Line ln = 1; ln < lineCount; ++ln)
+        {
+            if (!lineMatches[static_cast<size_t>(ln)])
+            {
+                if (hideStart < 0) hideStart = ln;
+            }
+            else if (hideStart >= 0)
+            {
+                sci.HideLines(hideStart, ln - 1);
+                hideStart = -1;
+            }
+        }
+        if (hideStart >= 0)
+        {
+            sci.HideLines(hideStart, lineCount - 1);
+        }
+
+        if (firstMatchLine >= 0)
+        {
+            sci.GotoLine(firstMatchLine);
+            sci.ScrollCaret();
+        }
+
+        tab->isFiltered = true;
+        tab->filteredVisibleLines = matchLineCount;
+        UpdateStatusBar();
+
+        if (statusOut)
+        {
+            *statusOut = std::format(L"Filtered: {} matching line(s) of {}", matchLineCount, lineCount);
+        }
+        return matchLineCount;
+    }
+
+    void MainWindow::ClearLineFilter(std::wstring *statusOut)
+    {
+        auto tab = ActiveTab();
+        if (!tab || !tab->editor)
+        {
+            return;
+        }
+        auto &sci = tab->editor->Call();
+        const Scintilla::Line lineCount = sci.LineCount();
+        if (lineCount > 0)
+        {
+            sci.ShowLines(0, lineCount - 1);
+        }
+        tab->isFiltered = false;
+        tab->filteredVisibleLines = 0;
+        UpdateStatusBar();
+        if (statusOut)
+        {
+            *statusOut = std::format(L"Showing all {} lines", lineCount);
+        }
+    }
+
     void MainWindow::CloseModelessWindows() noexcept
     {
         auto closeSafe = [](winrt::Microsoft::UI::Xaml::Window &w) noexcept
@@ -1173,27 +1302,34 @@ int main()
             }
         }
 
-        // Reuse existing modeless Find/Replace window if already open
+        // Reuse existing modeless window only if it's the same mode (Find vs Replace);
+        // otherwise close and reopen in the requested mode so Find stays compact and distinct from Replace.
         if (m_findWindow)
         {
-            m_findWindow.Title(focusReplace ? L"Replace" : L"Find");
-            if (m_findWindowInput)
+            if (m_findWindowIsReplace == focusReplace)
             {
-                m_findWindowInput.Text(winrt::to_hstring(m_findState.findText));
+                if (m_findWindowInput)
+                {
+                    m_findWindowInput.Text(winrt::to_hstring(m_findState.findText));
+                }
+                m_findWindow.Activate();
+                if (focusReplace && m_replaceWindowInput)
+                {
+                    m_replaceWindowInput.Focus(FocusState::Programmatic);
+                    m_replaceWindowInput.SelectAll();
+                }
+                else if (m_findWindowInput)
+                {
+                    m_findWindowInput.Focus(FocusState::Programmatic);
+                    m_findWindowInput.SelectAll();
+                }
+                return;
             }
-            m_findWindow.Activate();
-            if (focusReplace && m_replaceWindowInput)
-            {
-                m_replaceWindowInput.Focus(FocusState::Programmatic);
-                m_replaceWindowInput.SelectAll();
-            }
-            else if (m_findWindowInput)
-            {
-                m_findWindowInput.Focus(FocusState::Programmatic);
-                m_findWindowInput.SelectAll();
-            }
-            return;
+            m_findWindow.Close();
         }
+
+        const bool isReplace = focusReplace;
+        m_findWindowIsReplace = isReplace;
 
         StackPanel root;
         root.Spacing(10);
@@ -1204,11 +1340,15 @@ int main()
         findInput.Text(winrt::to_hstring(m_findState.findText));
         root.Children().Append(findInput);
 
-        TextBox replaceInput;
-        replaceInput.Header(winrt::box_value(L"Replace with:"));
-        replaceInput.PlaceholderText(L"Replacement text...");
-        replaceInput.Text(winrt::to_hstring(m_findState.replaceText));
-        root.Children().Append(replaceInput);
+        TextBox replaceInput{ nullptr };
+        if (isReplace)
+        {
+            replaceInput = TextBox();
+            replaceInput.Header(winrt::box_value(L"Replace with:"));
+            replaceInput.PlaceholderText(L"Replacement text...");
+            replaceInput.Text(winrt::to_hstring(m_findState.replaceText));
+            root.Children().Append(replaceInput);
+        }
 
         // Two-column SciTE options grid
         Grid optsGrid;
@@ -1264,7 +1404,10 @@ int main()
         auto syncState = [this, findInput, replaceInput, cbWholeWord, cbMatchCase, cbRegex, cbBackslash, cbWrap, cbInSel, cbReverse]()
         {
             m_findState.findText = winrt::to_string(findInput.Text());
-            m_findState.replaceText = winrt::to_string(replaceInput.Text());
+            if (replaceInput)
+            {
+                m_findState.replaceText = winrt::to_string(replaceInput.Text());
+            }
             m_findState.wholeWord = cbWholeWord.IsChecked().GetBoolean();
             m_findState.matchCase = cbMatchCase.IsChecked().GetBoolean();
             m_findState.useRegex = cbRegex.IsChecked().GetBoolean();
@@ -1300,8 +1443,6 @@ int main()
         Button btnFindNext = makeIconButton(L"\xE74B", L"Find Next");
         Button btnFindPrev = makeIconButton(L"\xE74A", L"Find Previous");
         Button btnMarkAll = makeIconButton(L"\xE7C1", L"Mark All");
-        Button btnReplace = makeIconButton(L"\xE8AC", L"Replace");
-        Button btnReplaceAll = makeIconButton(L"\xE8AB", L"Replace All");
         Button btnClose = makeIconButton(L"\xE711", L"Close");
 
         btnFindNext.Click([this, syncState, statusLabel](auto const &, auto const &)
@@ -1325,27 +1466,54 @@ int main()
             MarkAllMatches(&st);
             statusLabel.Text(st);
         });
-        btnReplace.Click([this, syncState, statusLabel](auto const &, auto const &)
-        {
-            syncState();
-            std::wstring st;
-            ReplaceCurrent(&st);
-            statusLabel.Text(st);
-        });
-        btnReplaceAll.Click([this, syncState, statusLabel](auto const &, auto const &)
-        {
-            syncState();
-            std::wstring st;
-            ReplaceAll(&st);
-            statusLabel.Text(st);
-        });
 
         actionsRow1.Children().Append(btnFindNext);
         actionsRow1.Children().Append(btnFindPrev);
         actionsRow1.Children().Append(btnMarkAll);
-        actionsRow2.Children().Append(btnReplace);
-        actionsRow2.Children().Append(btnReplaceAll);
-        actionsRow2.Children().Append(btnClose);
+
+        if (isReplace)
+        {
+            Button btnReplace = makeIconButton(L"\xE8AC", L"Replace");
+            Button btnReplaceAll = makeIconButton(L"\xE8AB", L"Replace All");
+            btnReplace.Click([this, syncState, statusLabel](auto const &, auto const &)
+            {
+                syncState();
+                std::wstring st;
+                ReplaceCurrent(&st);
+                statusLabel.Text(st);
+            });
+            btnReplaceAll.Click([this, syncState, statusLabel](auto const &, auto const &)
+            {
+                syncState();
+                std::wstring st;
+                ReplaceAll(&st);
+                statusLabel.Text(st);
+            });
+            actionsRow2.Children().Append(btnReplace);
+            actionsRow2.Children().Append(btnReplaceAll);
+            actionsRow2.Children().Append(btnClose);
+        }
+        else
+        {
+            Button btnFilter = makeIconButton(L"\xE71C", L"Filter Lines");
+            Button btnShowAll = makeIconButton(L"\xE890", L"Show All");
+            btnFilter.Click([this, syncState, statusLabel](auto const &, auto const &)
+            {
+                syncState();
+                std::wstring st;
+                FilterMatchingLines(&st);
+                statusLabel.Text(st);
+            });
+            btnShowAll.Click([this, statusLabel](auto const &, auto const &)
+            {
+                std::wstring st;
+                ClearLineFilter(&st);
+                statusLabel.Text(st);
+            });
+            actionsRow2.Children().Append(btnFilter);
+            actionsRow2.Children().Append(btnShowAll);
+            actionsRow2.Children().Append(btnClose);
+        }
 
         root.Children().Append(actionsRow1);
         root.Children().Append(actionsRow2);
@@ -1361,19 +1529,22 @@ int main()
                 e.Handled(true);
             }
         });
-        replaceInput.KeyDown([this, syncState, statusLabel](auto const &, Input::KeyRoutedEventArgs const &e)
+        if (replaceInput)
         {
-            if (e.Key() == winrt::Windows::System::VirtualKey::Enter)
+            replaceInput.KeyDown([this, syncState, statusLabel](auto const &, Input::KeyRoutedEventArgs const &e)
             {
-                syncState();
-                std::wstring st;
-                ReplaceCurrent(&st);
-                statusLabel.Text(st);
-                e.Handled(true);
-            }
-        });
+                if (e.Key() == winrt::Windows::System::VirtualKey::Enter)
+                {
+                    syncState();
+                    std::wstring st;
+                    ReplaceCurrent(&st);
+                    statusLabel.Text(st);
+                    e.Handled(true);
+                }
+            });
+        }
 
-        m_findWindow = CreateModelessToolWindow(focusReplace ? L"Replace" : L"Find", 540, 420, root);
+        m_findWindow = CreateModelessToolWindow(isReplace ? L"Replace" : L"Find", 540, isReplace ? 430 : 360, root);
         m_findWindowInput = findInput;
         m_replaceWindowInput = replaceInput;
 
@@ -1395,7 +1566,7 @@ int main()
         });
 
         m_findWindow.Activate();
-        if (focusReplace)
+        if (isReplace && replaceInput)
         {
             replaceInput.Focus(FocusState::Programmatic);
             replaceInput.SelectAll();
@@ -1574,6 +1745,13 @@ int main()
         }
         std::wstring st;
         FindMatch(m_findState.reverseDirection, &st);
+        StatusText().Text(st);
+    }
+
+    void MainWindow::OnClearLineFilterClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    {
+        std::wstring st;
+        ClearLineFilter(&st);
         StatusText().Text(st);
     }
 
@@ -2523,6 +2701,25 @@ int main()
             else
             {
                 writeLog("FAIL: Transform backslash produced unexpected text: " + afterSlash);
+                ok = false;
+            }
+
+            // 2b. Filter Lines + Clear Line Filter test
+            sci.SetText("line0 header\nline1 ERROR disk\nline2 info ok\nline3 ERROR net\n");
+            m_findState = {};
+            m_findState.findText = "ERROR";
+            const int matched = FilterMatchingLines();
+            const bool hiddenLine2 = !sci.LineVisible(2);
+            const bool visibleLine1 = sci.LineVisible(1);
+            ClearLineFilter();
+            const bool restoredLine2 = sci.LineVisible(2);
+            if (matched == 2 && hiddenLine2 && visibleLine1 && restoredLine2)
+            {
+                writeLog("PASS: Filter Lines + Clear Line Filter");
+            }
+            else
+            {
+                writeLog("FAIL: Filter Lines check failed");
                 ok = false;
             }
         }

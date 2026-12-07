@@ -204,6 +204,10 @@
                             <KeyboardAccelerator Modifiers="Shift" Key="F3" />
                         </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="Clear Line Filter" Click="OnClearLineFilterClick">
+                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE71C;" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
                 </MenuBarItem>
 
                 <MenuBarItem Title="View" AccessKey="V">
@@ -457,6 +461,20 @@
                     Background="#DE935F">
                     <TextBlock
                         Text="LARGE FILE"
+                        FontFamily="Cascadia Mono"
+                        FontSize="11"
+                        FontWeight="SemiBold"
+                        Foreground="#1D1F21" />
+                </Border>
+                <Border
+                    x:Name="FilterBadge"
+                    Visibility="Collapsed"
+                    CornerRadius="3"
+                    Padding="6,1"
+                    Background="#81A2BE">
+                    <TextBlock
+                        x:Name="FilterBadgeText"
+                        Text="FILTERED"
                         FontFamily="Cascadia Mono"
                         FontSize="11"
                         FontWeight="SemiBold"
