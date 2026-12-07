@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MSIS 3.x Multi-Architecture Bundle Setup (x64 + ARM64)
+  Automatically selects the correct architecture for the target system.
+-->
+<setup>
+    <set name="PRODUCT_NAME" value="T27"/>
+    <set name="PRODUCT_VERSION" value="0.1.0"/>
+    <set name="MANUFACTURER" value="https://github.com/gersonkurz/t27"/>
+    <set name="UPGRADE_CODE" value="{E5A3FA02-8C4D-49F6-AB23-7D905F3E2C41}"/>
+    <set name="BUILD_TARGET" value="dist\t27-{{PRODUCT_VERSION}}-setup.exe"/>
+    <set name="INSTALLDIR" value="T27"/>
+    <set name="LICENSE_URL" value="https://github.com/gersonkurz/t27/blob/main/LICENSE"/>
+    <set name="LAUNCH_TARGET" value="[InstallFolder]\T27.exe"/>
+
+    <bundle>
+        <msi source_64bit="t27-{{PRODUCT_VERSION}}-x64.msi"
+             source_arm64="t27-{{PRODUCT_VERSION}}-arm64.msi"/>
+    </bundle>
+</setup>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<setup>
+    <!-- Setup script uses MSIS 3.x - see https://github.com/gersonkurz/msis -->
+    <set name="PRODUCT_NAME" value="T27 x64"/>
+    <set name="PRODUCT_VERSION" value="0.1.0"/>
+    <set name="LANGUAGE" value="en-us"/>
+    <set name="PLATFORM" value="x64"/>
+    <set name="REPAIR_ENABLED" value="True"/>
+    <set name="REMOVE_ENABLED" value="True"/>
+    <set name="INSTALL_DIR_DIALOG" value="true"/>
+    <set name="BUILD_TARGET" value="dist\t27-{{PRODUCT_VERSION}}-x64.msi"/>
+    <set name="UPGRADE_CODE" value="{D4F2E9A1-7B3C-48E5-9A12-6C8F4E2D1B30}"/>
+    <set name="MANUFACTURER" value="https://github.com/gersonkurz/t27"/>
+    <set name="LICENSE_URL" value="https://github.com/gersonkurz/t27/blob/main/LICENSE"/>
+    <set name="INSTALLDIR" value="T27"/>
+    <set name="ADD_TO_PATH" value="True"/>
+
+    <requires type="vcredist" version="2026"/>
+
+    <!-- Payload: T27.exe with its self-contained WinAppSDK runtime files (staged by `just package-x64`).
+         Debug symbols (.pdb) are an optional feature, unchecked by default. -->
+    <feature name="T27" id="T27Main" enabled="yes" allowed="no">
+        <files source="..\dist\stage\x64" target="INSTALLDIR"/>
+
+        <feature name="Start-Menu Shortcut" id="StartMenuShortcut" enabled="yes" allowed="yes">
+            <shortcut name="T27"
+                      target="STARTMENU"
+                      file="[INSTALLDIR]T27.exe"
+                      description="Fast native Windows C++/WinUI 3 text editor"/>
+        </feature>
+
+        <feature name="Debug Symbols" id="DebugSymbols" enabled="no" allowed="yes">
+            <files source="..\dist\symbols\x64" target="INSTALLDIR"/>
+        </feature>
+    </feature>
+</setup>
