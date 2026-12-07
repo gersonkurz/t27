@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -16,6 +17,12 @@ namespace T27
         std::string name;
         bool isDark = true;
         uint32_t base[16]{}; // 0xRRGGBB for base00..base0F
+    };
+
+    struct SystemFontInfo
+    {
+        std::wstring familyName;
+        bool isMonospace = false;
     };
 
     // Convert 0xRRGGBB to Scintilla's 0x00BBGGRR Colour
@@ -35,6 +42,12 @@ namespace T27
 
     const std::vector<Base16Palette> &BuiltinThemes();
     const Base16Palette &FindThemeById(std::string_view id);
+
+    // Parses a standard Base16 YAML palette file (scheme/author/base00..base0F).
+    std::optional<Base16Palette> LoadBase16YamlFile(const std::wstring &filePath);
+
+    // Enumerates installed DirectWrite font families, sorted alphabetically.
+    std::vector<SystemFontInfo> EnumerateSystemFonts();
 
     // Apply Base16 palette to Scintilla chrome (default style, gutter, caret, selection, common syntax styles).
     void ApplyThemeToScintilla(

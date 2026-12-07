@@ -8,6 +8,7 @@ namespace T27
     struct AppSettings
     {
         std::string themeId = "tomorrow-night";
+        std::wstring customThemePath;
         std::string fontFamily = "Cascadia Mono";
         int fontSizePt = 11;
         int tabWidth = 4;

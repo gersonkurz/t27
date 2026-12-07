@@ -65,9 +65,12 @@
                                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE756;" /></MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
                             <MenuFlyoutSeparator />
-                            <MenuFlyoutSubItem x:Name="BurgerThemeMenu" Text="Theme">
-                                <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE790;" /></MenuFlyoutSubItem.Icon>
-                            </MenuFlyoutSubItem>
+                            <MenuFlyoutItem Text="Themes..." Click="OnShowThemesDialogClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE790;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Options..." Click="OnShowOptionsDialogClick" KeyboardAcceleratorTextOverride="Ctrl+,">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE713;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
                             <MenuFlyoutItem x:Name="BurgerElevateItem" Text="Restart as Administrator" Click="OnElevateClick">
                                 <MenuFlyoutItem.Icon><FontIcon Glyph="&#xEA18;" /></MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
@@ -214,7 +217,10 @@
                         </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
                     <MenuFlyoutSeparator />
-                    <MenuFlyoutSubItem x:Name="ThemeMenu" Text="Theme">
+                    <MenuFlyoutItem Text="Themes..." Click="OnShowThemesDialogClick">
+                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE790;" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSubItem x:Name="ThemeMenu" Text="Quick Theme">
                         <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE790;" /></MenuFlyoutSubItem.Icon>
                     </MenuFlyoutSubItem>
                 </MenuBarItem>
@@ -224,6 +230,13 @@
                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE756;" /></MenuFlyoutItem.Icon>
                         <MenuFlyoutItem.KeyboardAccelerators>
                             <KeyboardAccelerator Modifiers="Control,Shift" Key="B" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="Options..." Click="OnShowOptionsDialogClick">
+                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE713;" /></MenuFlyoutItem.Icon>
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Modifiers="Control" Key="188" />
                         </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
                 </MenuBarItem>
@@ -270,6 +283,15 @@
                 </ToggleButton>
                 <Button Background="Transparent" BorderThickness="0" Padding="7,6" Click="OnShowOutputClick" ToolTipService.ToolTip="Run Command / Output (Ctrl+Shift+B)">
                     <FontIcon Glyph="&#xE756;" FontSize="14" />
+                </Button>
+
+                <Border Width="1" Height="18" Margin="4,0" Opacity="0.25" Background="{ThemeResource TextFillColorPrimaryBrush}" />
+
+                <Button Background="Transparent" BorderThickness="0" Padding="7,6" Click="OnShowThemesDialogClick" ToolTipService.ToolTip="Themes (Base16)">
+                    <FontIcon Glyph="&#xE790;" FontSize="14" />
+                </Button>
+                <Button Background="Transparent" BorderThickness="0" Padding="7,6" Click="OnShowOptionsDialogClick" ToolTipService.ToolTip="Options (Fonts &amp; Editor)">
+                    <FontIcon Glyph="&#xE713;" FontSize="14" />
                 </Button>
             </StackPanel>
 

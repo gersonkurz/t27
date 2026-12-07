@@ -53,6 +53,8 @@ namespace winrt::T27::implementation
         void OnZoomResetClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnElevateClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         winrt::Windows::Foundation::IAsyncAction OnAboutClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        winrt::Windows::Foundation::IAsyncAction OnShowThemesDialogClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        winrt::Windows::Foundation::IAsyncAction OnShowOptionsDialogClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
 
         void OnAddTabButtonClick(winrt::Microsoft::UI::Xaml::Controls::TabView const &, winrt::Windows::Foundation::IInspectable const &);
         void OnTabCloseRequested(winrt::Microsoft::UI::Xaml::Controls::TabView const &, winrt::Microsoft::UI::Xaml::Controls::TabViewTabCloseRequestedEventArgs const &);
@@ -96,7 +98,9 @@ namespace winrt::T27::implementation
         std::wstring DefaultWorkspaceFolder();
 
         ::T27::AppSettings m_settings;
+        ::T27::Base16Palette m_activeTheme;
         const ::T27::Base16Palette *m_theme = nullptr;
+        std::vector<::T27::SystemFontInfo> m_cachedFonts;
         std::vector<std::shared_ptr<::T27::DocumentTab>> m_tabs;
         int m_untitledCounter = 1;
         bool m_isElevated = false;

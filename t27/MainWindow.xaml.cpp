@@ -20,6 +20,7 @@
 #include <winrt/Windows.UI.h>
 #include <winrt/Microsoft.UI.h>
 #include <winrt/Microsoft.UI.Input.h>
+#include <winrt/Microsoft.UI.Text.h>
 #include <winrt/Microsoft.UI.Windowing.h>
 #include <winrt/Microsoft.UI.Xaml.Input.h>
 
@@ -137,7 +138,22 @@ int main()
 
         m_dispatcher = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
         m_settings = ::T27::LoadSettings();
-        m_theme = &::T27::FindThemeById(m_settings.themeId);
+        if (!m_settings.customThemePath.empty())
+        {
+            if (auto custom = ::T27::LoadBase16YamlFile(m_settings.customThemePath))
+            {
+                m_activeTheme = *custom;
+            }
+            else
+            {
+                m_activeTheme = ::T27::FindThemeById(m_settings.themeId);
+            }
+        }
+        else
+        {
+            m_activeTheme = ::T27::FindThemeById(m_settings.themeId);
+        }
+        m_theme = &m_activeTheme;
         WordWrapMenuItem().IsChecked(m_settings.wordWrap);
         WordWrapToolbarToggle().IsChecked(m_settings.wordWrap);
 
@@ -199,9 +215,8 @@ int main()
     void MainWindow::PopulateThemeMenu()
     {
         ThemeMenu().Items().Clear();
-        BurgerThemeMenu().Items().Clear();
 
-        auto addThemeItem = [this](winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem const &target, const ::T27::Base16Palette &t)
+        for (const auto &t : ::T27::BuiltinThemes())
         {
             winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem item;
             item.Text(winrt::to_hstring(t.name));
@@ -209,17 +224,13 @@ int main()
             item.Click([this, themeId](auto const &, auto const &)
             {
                 m_settings.themeId = themeId;
-                m_theme = &::T27::FindThemeById(themeId);
+                m_settings.customThemePath.clear();
+                m_activeTheme = ::T27::FindThemeById(themeId);
+                m_theme = &m_activeTheme;
                 ApplyThemeToChromeAndTabs(*m_theme);
                 ::T27::SaveSettings(m_settings);
             });
-            target.Items().Append(item);
-        };
-
-        for (const auto &t : ::T27::BuiltinThemes())
-        {
-            addThemeItem(ThemeMenu(), t);
-            addThemeItem(BurgerThemeMenu(), t);
+            ThemeMenu().Items().Append(item);
         }
     }
 
@@ -1115,6 +1126,492 @@ int main()
         dlg.Content(winrt::box_value(body));
         dlg.CloseButtonText(L"OK");
         co_await dlg.ShowAsync();
+    }
+
+    winrt::Windows::Foundation::IAsyncAction MainWindow::OnShowThemesDialogClick(
+        winrt::Windows::Foundation::IInspectable const &,
+        winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    {
+        using namespace winrt::Microsoft::UI::Xaml;
+        using namespace winrt::Microsoft::UI::Xaml::Controls;
+        using namespace winrt::Microsoft::UI::Xaml::Controls::Primitives;
+
+        const ::T27::Base16Palette originalTheme = m_activeTheme;
+        const std::string originalId = m_settings.themeId;
+        const std::wstring originalCustomPath = m_settings.customThemePath;
+
+        auto previewTheme = std::make_shared<::T27::Base16Palette>(m_activeTheme);
+        auto previewId = std::make_shared<std::string>(m_settings.themeId);
+        auto previewCustomPath = std::make_shared<std::wstring>(m_settings.customThemePath);
+
+        StackPanel root;
+        root.Spacing(10);
+        root.MinWidth(480);
+
+        // Filter row: Search box + All/Dark/Light buttons + Load YAML
+        Grid filterRow;
+        ColumnDefinition c0, c1, c2, c3;
+        c0.Width(GridLengthHelper::FromValueAndType(1.0, GridUnitType::Star));
+        c1.Width(GridLengthHelper::Auto());
+        c2.Width(GridLengthHelper::Auto());
+        c3.Width(GridLengthHelper::Auto());
+        filterRow.ColumnDefinitions().Append(c0);
+        filterRow.ColumnDefinitions().Append(c1);
+        filterRow.ColumnDefinitions().Append(c2);
+        filterRow.ColumnDefinitions().Append(c3);
+        filterRow.ColumnSpacing(6);
+
+        TextBox searchBox;
+        searchBox.PlaceholderText(L"Filter Base16 themes...");
+        Grid::SetColumn(searchBox, 0);
+
+        ToggleButton btnAll, btnDark, btnLight;
+        btnAll.Content(winrt::box_value(L"All"));
+        btnDark.Content(winrt::box_value(L"Dark"));
+        btnLight.Content(winrt::box_value(L"Light"));
+        btnAll.IsChecked(true);
+        Grid::SetColumn(btnAll, 1);
+        Grid::SetColumn(btnDark, 2);
+        Grid::SetColumn(btnLight, 3);
+
+        filterRow.Children().Append(searchBox);
+        filterRow.Children().Append(btnAll);
+        filterRow.Children().Append(btnDark);
+        filterRow.Children().Append(btnLight);
+        root.Children().Append(filterRow);
+
+        // Theme list with 16-color Base16 swatch strips (blitter-style)
+        ListView themeList;
+        themeList.Height(360);
+        themeList.SelectionMode(ListViewSelectionMode::Single);
+
+        auto displayed = std::make_shared<std::vector<const ::T27::Base16Palette *>>();
+        auto suppressSel = std::make_shared<bool>(false);
+
+        auto rebuildList = [this, themeList, searchBox, btnDark, btnLight, displayed, suppressSel, previewId]()
+        {
+            *suppressSel = true;
+            themeList.Items().Clear();
+            displayed->clear();
+
+            std::string q = winrt::to_string(searchBox.Text());
+            std::transform(q.begin(), q.end(), q.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            const bool onlyDark = btnDark.IsChecked().GetBoolean();
+            const bool onlyLight = btnLight.IsChecked().GetBoolean();
+
+            int selectIdx = -1;
+            for (const auto &t : ::T27::BuiltinThemes())
+            {
+                if (onlyDark && !t.isDark) continue;
+                if (onlyLight && t.isDark) continue;
+                if (!q.empty())
+                {
+                    std::string lowerName = t.name;
+                    std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+                    if (lowerName.find(q) == std::string::npos && t.id.find(q) == std::string::npos)
+                    {
+                        continue;
+                    }
+                }
+
+                // Build row: 16-swatch strip + theme name + Dark/Light label
+                Grid row;
+                ColumnDefinition rc0, rc1, rc2;
+                rc0.Width(GridLengthHelper::Auto());
+                rc1.Width(GridLengthHelper::FromValueAndType(1.0, GridUnitType::Star));
+                rc2.Width(GridLengthHelper::Auto());
+                row.ColumnDefinitions().Append(rc0);
+                row.ColumnDefinitions().Append(rc1);
+                row.ColumnDefinitions().Append(rc2);
+                row.ColumnSpacing(12);
+                row.Padding(ThicknessHelper::FromLengths(4, 4, 4, 4));
+
+                Border swatchBorder;
+                swatchBorder.CornerRadius(CornerRadiusHelper::FromUniformRadius(3));
+                swatchBorder.BorderThickness(ThicknessHelper::FromUniformLength(1));
+                swatchBorder.BorderBrush(BrushFromRgb(t.base[0x03], 0x80));
+                StackPanel swatches;
+                swatches.Orientation(Orientation::Horizontal);
+                for (int i = 0; i < 16; ++i)
+                {
+                    Border sw;
+                    sw.Width(10);
+                    sw.Height(16);
+                    sw.Background(BrushFromRgb(t.base[i]));
+                    swatches.Children().Append(sw);
+                }
+                swatchBorder.Child(swatches);
+                Grid::SetColumn(swatchBorder, 0);
+
+                TextBlock nameText;
+                nameText.Text(winrt::to_hstring(t.name));
+                nameText.VerticalAlignment(VerticalAlignment::Center);
+                Grid::SetColumn(nameText, 1);
+
+                TextBlock kindText;
+                kindText.Text(t.isDark ? L"Dark" : L"Light");
+                kindText.Opacity(0.6);
+                kindText.FontSize(11);
+                kindText.VerticalAlignment(VerticalAlignment::Center);
+                Grid::SetColumn(kindText, 2);
+
+                row.Children().Append(swatchBorder);
+                row.Children().Append(nameText);
+                row.Children().Append(kindText);
+
+                if (t.id == *previewId)
+                {
+                    selectIdx = static_cast<int>(displayed->size());
+                }
+                displayed->push_back(&t);
+                themeList.Items().Append(row);
+            }
+
+            if (selectIdx >= 0)
+            {
+                themeList.SelectedIndex(selectIdx);
+            }
+            *suppressSel = false;
+        };
+
+        themeList.SelectionChanged([this, themeList, displayed, suppressSel, previewTheme, previewId, previewCustomPath](auto const &, auto const &)
+        {
+            if (*suppressSel) return;
+            const int idx = themeList.SelectedIndex();
+            if (idx >= 0 && static_cast<size_t>(idx) < displayed->size())
+            {
+                const auto *chosen = (*displayed)[static_cast<size_t>(idx)];
+                *previewTheme = *chosen;
+                *previewId = chosen->id;
+                previewCustomPath->clear();
+                m_activeTheme = *chosen;
+                m_theme = &m_activeTheme;
+                ApplyThemeToChromeAndTabs(*m_theme);
+            }
+        });
+
+        searchBox.TextChanged([rebuildList](auto const &, auto const &) { rebuildList(); });
+        btnAll.Click([btnAll, btnDark, btnLight, rebuildList](auto const &, auto const &)
+        {
+            btnAll.IsChecked(true);
+            btnDark.IsChecked(false);
+            btnLight.IsChecked(false);
+            rebuildList();
+        });
+        btnDark.Click([btnAll, btnDark, btnLight, rebuildList](auto const &, auto const &)
+        {
+            btnAll.IsChecked(false);
+            btnDark.IsChecked(true);
+            btnLight.IsChecked(false);
+            rebuildList();
+        });
+        btnLight.Click([btnAll, btnDark, btnLight, rebuildList](auto const &, auto const &)
+        {
+            btnAll.IsChecked(false);
+            btnDark.IsChecked(false);
+            btnLight.IsChecked(true);
+            rebuildList();
+        });
+
+        rebuildList();
+        root.Children().Append(themeList);
+
+        // Custom Base16 YAML loader row
+        StackPanel yamlRow;
+        yamlRow.Orientation(Orientation::Horizontal);
+        yamlRow.Spacing(8);
+        Button loadYamlBtn;
+        loadYamlBtn.Content(winrt::box_value(L"Load Base16 YAML..."));
+        TextBlock yamlStatus;
+        yamlStatus.VerticalAlignment(VerticalAlignment::Center);
+        yamlStatus.Opacity(0.75);
+        yamlStatus.FontSize(12);
+        if (!originalCustomPath.empty())
+        {
+            yamlStatus.Text(std::filesystem::path(originalCustomPath).filename().wstring());
+        }
+        loadYamlBtn.Click([this, yamlStatus, previewTheme, previewId, previewCustomPath](auto const &, auto const &)
+        {
+            const std::wstring path = ShowOpenFileDialog();
+            if (path.empty()) return;
+            if (auto pal = ::T27::LoadBase16YamlFile(path))
+            {
+                *previewTheme = *pal;
+                *previewId = pal->id;
+                *previewCustomPath = path;
+                m_activeTheme = *pal;
+                m_theme = &m_activeTheme;
+                ApplyThemeToChromeAndTabs(*m_theme);
+                yamlStatus.Text(L"Loaded: " + winrt::to_hstring(pal->name));
+            }
+            else
+            {
+                yamlStatus.Text(L"Invalid Base16 YAML file (needs base00..base0F)");
+            }
+        });
+        yamlRow.Children().Append(loadYamlBtn);
+        yamlRow.Children().Append(yamlStatus);
+        root.Children().Append(yamlRow);
+
+        ContentDialog dlg;
+        dlg.XamlRoot(RootGrid().XamlRoot());
+        dlg.Title(winrt::box_value(L"Select Base16 Theme"));
+        dlg.Content(root);
+        dlg.PrimaryButtonText(L"Save");
+        dlg.CloseButtonText(L"Cancel");
+        dlg.DefaultButton(ContentDialogButton::Primary);
+
+        const auto result = co_await dlg.ShowAsync();
+        if (result == ContentDialogResult::Primary)
+        {
+            m_settings.themeId = *previewId;
+            m_settings.customThemePath = *previewCustomPath;
+            m_activeTheme = *previewTheme;
+            m_theme = &m_activeTheme;
+            ApplyThemeToChromeAndTabs(*m_theme);
+            ::T27::SaveSettings(m_settings);
+        }
+        else
+        {
+            m_settings.themeId = originalId;
+            m_settings.customThemePath = originalCustomPath;
+            m_activeTheme = originalTheme;
+            m_theme = &m_activeTheme;
+            ApplyThemeToChromeAndTabs(*m_theme);
+        }
+    }
+
+    winrt::Windows::Foundation::IAsyncAction MainWindow::OnShowOptionsDialogClick(
+        winrt::Windows::Foundation::IInspectable const &,
+        winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    {
+        using namespace winrt::Microsoft::UI::Xaml;
+        using namespace winrt::Microsoft::UI::Xaml::Controls;
+
+        if (m_cachedFonts.empty())
+        {
+            m_cachedFonts = ::T27::EnumerateSystemFonts();
+        }
+
+        StackPanel root;
+        root.Spacing(12);
+        root.MinWidth(480);
+
+        // ---- Font Section ----
+        TextBlock fontHeader;
+        fontHeader.Text(L"Font");
+        fontHeader.FontWeight(winrt::Microsoft::UI::Text::FontWeights::SemiBold());
+        root.Children().Append(fontHeader);
+
+        CheckBox monoOnlyCheck;
+        monoOnlyCheck.Content(winrt::box_value(L"Monospace fonts only"));
+        monoOnlyCheck.IsChecked(true);
+        root.Children().Append(monoOnlyCheck);
+
+        Grid fontRow;
+        ColumnDefinition fc0, fc1;
+        fc0.Width(GridLengthHelper::FromValueAndType(1.0, GridUnitType::Star));
+        fc1.Width(GridLengthHelper::Auto());
+        fontRow.ColumnDefinitions().Append(fc0);
+        fontRow.ColumnDefinitions().Append(fc1);
+        fontRow.ColumnSpacing(10);
+
+        ComboBox fontCombo;
+        fontCombo.Header(winrt::box_value(L"Font family"));
+        fontCombo.HorizontalAlignment(HorizontalAlignment::Stretch);
+        Grid::SetColumn(fontCombo, 0);
+
+        NumberBox sizeBox;
+        sizeBox.Header(winrt::box_value(L"Size (pt)"));
+        sizeBox.Minimum(6);
+        sizeBox.Maximum(48);
+        sizeBox.Value(static_cast<double>(m_settings.fontSizePt));
+        sizeBox.SpinButtonPlacementMode(NumberBoxSpinButtonPlacementMode::Inline);
+        sizeBox.Width(130);
+        Grid::SetColumn(sizeBox, 1);
+
+        fontRow.Children().Append(fontCombo);
+        fontRow.Children().Append(sizeBox);
+        root.Children().Append(fontRow);
+
+        // Live font preview card (styled with the active Base16 theme)
+        Border previewCard;
+        previewCard.CornerRadius(CornerRadiusHelper::FromUniformRadius(6));
+        previewCard.Padding(ThicknessHelper::FromLengths(12, 10, 12, 10));
+        previewCard.BorderThickness(ThicknessHelper::FromUniformLength(1));
+        previewCard.Background(BrushFromRgb(m_activeTheme.base[0x00]));
+        previewCard.BorderBrush(BrushFromRgb(m_activeTheme.base[0x02]));
+
+        TextBlock previewText;
+        previewText.Text(L"// Preview: 0O 1lI != => [] {}\nconstexpr uint64_t limit = 2048ull * 1024 * 1024;");
+        previewText.Foreground(BrushFromRgb(m_activeTheme.base[0x05]));
+        previewText.FontFamily(Media::FontFamily(winrt::to_hstring(m_settings.fontFamily)));
+        previewText.FontSize(static_cast<double>(m_settings.fontSizePt) * 96.0 / 72.0);
+        previewCard.Child(previewText);
+        root.Children().Append(previewCard);
+
+        auto currentFontNames = std::make_shared<std::vector<std::wstring>>();
+        auto selectedFont = std::make_shared<std::wstring>(winrt::to_hstring(m_settings.fontFamily));
+
+        auto updatePreview = [previewText, sizeBox, selectedFont]()
+        {
+            if (!selectedFont->empty())
+            {
+                previewText.FontFamily(Media::FontFamily(*selectedFont));
+            }
+            const double pt = std::clamp(std::isnan(sizeBox.Value()) ? 11.0 : sizeBox.Value(), 6.0, 48.0);
+            previewText.FontSize(pt * 96.0 / 72.0);
+        };
+
+        auto populateFonts = [this, fontCombo, monoOnlyCheck, currentFontNames, selectedFont]()
+        {
+            fontCombo.Items().Clear();
+            currentFontNames->clear();
+            const bool monoOnly = monoOnlyCheck.IsChecked().GetBoolean();
+
+            int matchIdx = -1;
+            for (const auto &f : m_cachedFonts)
+            {
+                if (monoOnly && !f.isMonospace && _wcsicmp(f.familyName.c_str(), selectedFont->c_str()) != 0)
+                {
+                    continue;
+                }
+                TextBlock item;
+                item.Text(f.familyName);
+                item.FontFamily(Media::FontFamily(f.familyName));
+                if (_wcsicmp(f.familyName.c_str(), selectedFont->c_str()) == 0)
+                {
+                    matchIdx = static_cast<int>(currentFontNames->size());
+                }
+                currentFontNames->push_back(f.familyName);
+                fontCombo.Items().Append(item);
+            }
+            if (matchIdx >= 0)
+            {
+                fontCombo.SelectedIndex(matchIdx);
+            }
+            else if (!currentFontNames->empty())
+            {
+                fontCombo.SelectedIndex(0);
+            }
+        };
+
+        fontCombo.SelectionChanged([fontCombo, currentFontNames, selectedFont, updatePreview](auto const &, auto const &)
+        {
+            const int idx = fontCombo.SelectedIndex();
+            if (idx >= 0 && static_cast<size_t>(idx) < currentFontNames->size())
+            {
+                *selectedFont = (*currentFontNames)[static_cast<size_t>(idx)];
+                updatePreview();
+            }
+        });
+        sizeBox.ValueChanged([updatePreview](auto const &, auto const &) { updatePreview(); });
+        monoOnlyCheck.Click([populateFonts](auto const &, auto const &) { populateFonts(); });
+        populateFonts();
+
+        // ---- Editor Section ----
+        TextBlock edHeader;
+        edHeader.Text(L"Editor");
+        edHeader.FontWeight(winrt::Microsoft::UI::Text::FontWeights::SemiBold());
+        edHeader.Margin(ThicknessHelper::FromLengths(0, 4, 0, 0));
+        root.Children().Append(edHeader);
+
+        Grid edRow;
+        ColumnDefinition ec0, ec1;
+        ec0.Width(GridLengthHelper::FromValueAndType(1.0, GridUnitType::Star));
+        ec1.Width(GridLengthHelper::FromValueAndType(1.0, GridUnitType::Star));
+        edRow.ColumnDefinitions().Append(ec0);
+        edRow.ColumnDefinitions().Append(ec1);
+        edRow.ColumnSpacing(12);
+
+        NumberBox tabWidthBox;
+        tabWidthBox.Header(winrt::box_value(L"Tab width"));
+        tabWidthBox.Minimum(1);
+        tabWidthBox.Maximum(16);
+        tabWidthBox.Value(static_cast<double>(m_settings.tabWidth));
+        tabWidthBox.SpinButtonPlacementMode(NumberBoxSpinButtonPlacementMode::Inline);
+        Grid::SetColumn(tabWidthBox, 0);
+
+        NumberBox largeFileBox;
+        largeFileBox.Header(winrt::box_value(L"Large-file mode threshold (MB)"));
+        largeFileBox.Minimum(1);
+        largeFileBox.Maximum(4096);
+        largeFileBox.Value(static_cast<double>(m_settings.largeFileThresholdMB));
+        largeFileBox.SpinButtonPlacementMode(NumberBoxSpinButtonPlacementMode::Inline);
+        Grid::SetColumn(largeFileBox, 1);
+
+        edRow.Children().Append(tabWidthBox);
+        edRow.Children().Append(largeFileBox);
+        root.Children().Append(edRow);
+
+        StackPanel togglesRow;
+        togglesRow.Orientation(Orientation::Horizontal);
+        togglesRow.Spacing(24);
+
+        ToggleSwitch spacesToggle;
+        spacesToggle.Header(winrt::box_value(L"Insert spaces for Tab"));
+        spacesToggle.IsOn(m_settings.useSpaces);
+
+        ToggleSwitch wrapToggle;
+        wrapToggle.Header(winrt::box_value(L"Word wrap"));
+        wrapToggle.IsOn(m_settings.wordWrap);
+
+        togglesRow.Children().Append(spacesToggle);
+        togglesRow.Children().Append(wrapToggle);
+        root.Children().Append(togglesRow);
+
+        // Open settings.toml button (blitter-style)
+        ContentDialog dlg;
+        dlg.XamlRoot(RootGrid().XamlRoot());
+        dlg.Title(winrt::box_value(L"Options"));
+        dlg.Content(root);
+        dlg.PrimaryButtonText(L"Save");
+        dlg.SecondaryButtonText(L"Open settings.toml");
+        dlg.CloseButtonText(L"Cancel");
+        dlg.DefaultButton(ContentDialogButton::Primary);
+
+        const auto result = co_await dlg.ShowAsync();
+        if (result == ContentDialogResult::Primary)
+        {
+            if (!selectedFont->empty())
+            {
+                m_settings.fontFamily = winrt::to_string(*selectedFont);
+            }
+            if (!std::isnan(sizeBox.Value()))
+            {
+                m_settings.fontSizePt = std::clamp(static_cast<int>(std::lround(sizeBox.Value())), 6, 48);
+            }
+            if (!std::isnan(tabWidthBox.Value()))
+            {
+                m_settings.tabWidth = std::clamp(static_cast<int>(std::lround(tabWidthBox.Value())), 1, 16);
+            }
+            if (!std::isnan(largeFileBox.Value()))
+            {
+                m_settings.largeFileThresholdMB = std::clamp<uint64_t>(static_cast<uint64_t>(std::llround(largeFileBox.Value())), 1, 4096);
+            }
+            m_settings.useSpaces = spacesToggle.IsOn();
+            m_settings.wordWrap = wrapToggle.IsOn();
+
+            WordWrapMenuItem().IsChecked(m_settings.wordWrap);
+            WordWrapToolbarToggle().IsChecked(m_settings.wordWrap);
+            for (auto &t : m_tabs)
+            {
+                if (t->editor)
+                {
+                    ConfigureTabEditor(t);
+                    if (!t->largeFileMode)
+                    {
+                        t->editor->Call().Colourise(0, -1);
+                    }
+                }
+            }
+            ::T27::SaveSettings(m_settings);
+        }
+        else if (result == ContentDialogResult::Secondary)
+        {
+            ::T27::SaveSettings(m_settings);
+            OpenFileInTab(::T27::GetSettingsFilePath());
+        }
     }
 
     void MainWindow::OnZoomInClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)

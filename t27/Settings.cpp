@@ -83,6 +83,19 @@ namespace T27
             try
             {
                 if (key == "theme") s.themeId = Unquote(val);
+                else if (key == "custom_theme_path")
+                {
+                    const std::string u8 = Unquote(val);
+                    if (!u8.empty())
+                    {
+                        const int wlen = ::MultiByteToWideChar(CP_UTF8, 0, u8.data(), static_cast<int>(u8.size()), nullptr, 0);
+                        if (wlen > 0)
+                        {
+                            s.customThemePath.assign(static_cast<size_t>(wlen), L'\0');
+                            ::MultiByteToWideChar(CP_UTF8, 0, u8.data(), static_cast<int>(u8.size()), s.customThemePath.data(), wlen);
+                        }
+                    }
+                }
                 else if (key == "font_family") s.fontFamily = Unquote(val);
                 else if (key == "font_size") s.fontSizePt = std::clamp(std::stoi(val), 6, 48);
                 else if (key == "tab_width") s.tabWidth = std::clamp(std::stoi(val), 1, 16);
@@ -113,6 +126,16 @@ namespace T27
         out << "# T27 Editor Configuration (TOML)\n";
         out << "[editor]\n";
         out << std::format("theme = \"{}\"\n", s.themeId);
+        if (!s.customThemePath.empty())
+        {
+            const int u8len = ::WideCharToMultiByte(CP_UTF8, 0, s.customThemePath.data(), static_cast<int>(s.customThemePath.size()), nullptr, 0, nullptr, nullptr);
+            if (u8len > 0)
+            {
+                std::string u8(static_cast<size_t>(u8len), '\0');
+                ::WideCharToMultiByte(CP_UTF8, 0, s.customThemePath.data(), static_cast<int>(s.customThemePath.size()), u8.data(), u8len, nullptr, nullptr);
+                out << std::format("custom_theme_path = \"{}\"\n", u8);
+            }
+        }
         out << std::format("font_family = \"{}\"\n", s.fontFamily);
         out << std::format("font_size = {}\n", s.fontSizePt);
         out << std::format("tab_width = {}\n", s.tabWidth);
