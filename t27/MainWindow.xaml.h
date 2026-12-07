@@ -35,8 +35,8 @@ namespace winrt::T27::implementation
         void OnPasteClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnSelectAllClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
 
-        winrt::Windows::Foundation::IAsyncAction OnShowFindClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
-        winrt::Windows::Foundation::IAsyncAction OnShowReplaceClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnShowFindClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnShowReplaceClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnFindNextClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnFindPrevClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
 
@@ -49,8 +49,8 @@ namespace winrt::T27::implementation
         void OnZoomResetClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnElevateClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         winrt::Windows::Foundation::IAsyncAction OnAboutClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
-        winrt::Windows::Foundation::IAsyncAction OnShowThemesDialogClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
-        winrt::Windows::Foundation::IAsyncAction OnShowOptionsDialogClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnShowThemesDialogClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnShowOptionsDialogClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
 
         void OnAddTabButtonClick(winrt::Microsoft::UI::Xaml::Controls::TabView const &, winrt::Windows::Foundation::IInspectable const &);
         void OnTabCloseRequested(winrt::Microsoft::UI::Xaml::Controls::TabView const &, winrt::Microsoft::UI::Xaml::Controls::TabViewTabCloseRequestedEventArgs const &);
@@ -97,7 +97,13 @@ namespace winrt::T27::implementation
             bool reverseDirection = false;
         };
 
-        winrt::Windows::Foundation::IAsyncAction ShowFindReplaceDialog(bool focusReplace);
+        void ShowFindReplaceDialog(bool focusReplace);
+        winrt::Microsoft::UI::Xaml::Window CreateModelessToolWindow(
+            const std::wstring &title,
+            int widthDips,
+            int heightDips,
+            winrt::Microsoft::UI::Xaml::UIElement const &content);
+        void CloseModelessWindows() noexcept;
         std::string EffectivePattern(const std::string &raw) const;
         Scintilla::FindOption BuildFindFlags() const noexcept;
         bool FindMatch(bool forward, std::wstring *statusOut = nullptr);
@@ -130,6 +136,13 @@ namespace winrt::T27::implementation
         std::vector<BottomEntry> m_bottomEntries;
         std::shared_ptr<std::atomic<bool>> m_bottomTaskCancel;
         FindState m_findState;
+
+        // Modeless tool windows
+        winrt::Microsoft::UI::Xaml::Window m_findWindow{ nullptr };
+        winrt::Microsoft::UI::Xaml::Controls::TextBox m_findWindowInput{ nullptr };
+        winrt::Microsoft::UI::Xaml::Controls::TextBox m_replaceWindowInput{ nullptr };
+        winrt::Microsoft::UI::Xaml::Window m_themesWindow{ nullptr };
+        winrt::Microsoft::UI::Xaml::Window m_optionsWindow{ nullptr };
     };
 }
 

@@ -234,6 +234,7 @@ int main()
         Closed([this](auto const &, auto const &)
         {
             m_isClosed = true;
+            CloseModelessWindows();
             ::T27::SaveSettings(m_settings);
             if (m_bottomTaskCancel)
             {
@@ -1071,7 +1072,87 @@ int main()
         return count;
     }
 
-    winrt::Windows::Foundation::IAsyncAction MainWindow::ShowFindReplaceDialog(bool focusReplace)
+    void MainWindow::CloseModelessWindows() noexcept
+    {
+        auto closeSafe = [](winrt::Microsoft::UI::Xaml::Window &w) noexcept
+        {
+            if (w)
+            {
+                auto copy = w;
+                w = nullptr;
+                try { copy.Close(); } catch (...) {}
+            }
+        };
+        m_findWindowInput = nullptr;
+        m_replaceWindowInput = nullptr;
+        closeSafe(m_findWindow);
+        closeSafe(m_themesWindow);
+        closeSafe(m_optionsWindow);
+    }
+
+    winrt::Microsoft::UI::Xaml::Window MainWindow::CreateModelessToolWindow(
+        const std::wstring &title,
+        int widthDips,
+        int heightDips,
+        winrt::Microsoft::UI::Xaml::UIElement const &content)
+    {
+        using namespace winrt::Microsoft::UI::Xaml;
+        using namespace winrt::Microsoft::UI::Xaml::Controls;
+
+        Window win;
+        win.Title(title);
+        win.SystemBackdrop(Media::MicaBackdrop());
+
+        Border wrapper;
+        wrapper.Padding(ThicknessHelper::FromUniformLength(16));
+        wrapper.RequestedTheme(m_activeTheme.isDark ? ElementTheme::Dark : ElementTheme::Light);
+        wrapper.Background(BrushFromRgb(m_activeTheme.base[0x00]));
+        wrapper.Child(content);
+        wrapper.KeyDown([win](auto const &, Input::KeyRoutedEventArgs const &e)
+        {
+            if (e.Key() == winrt::Windows::System::VirtualKey::Escape)
+            {
+                win.Close();
+                e.Handled(true);
+            }
+        });
+        win.Content(wrapper);
+
+        const double scale = (Content() && Content().XamlRoot()) ? Content().XamlRoot().RasterizationScale() : 1.0;
+        const int pixW = static_cast<int>(std::lround(widthDips * scale));
+        const int pixH = static_cast<int>(std::lround(heightDips * scale));
+
+        auto appWin = win.AppWindow();
+        appWin.Resize({ pixW, pixH });
+        if (auto presenter = appWin.Presenter().try_as<winrt::Microsoft::UI::Windowing::OverlappedPresenter>())
+        {
+            presenter.IsMaximizable(false);
+            presenter.IsMinimizable(false);
+            presenter.IsAlwaysOnTop(true);
+        }
+
+        // Position near top-right of MainWindow so the editor stays visible
+        const auto mainPos = AppWindow().Position();
+        const auto mainSize = AppWindow().Size();
+        const int targetX = mainPos.X + std::max(40, mainSize.Width - pixW - 48);
+        const int targetY = mainPos.Y + 80;
+        appWin.Move({ targetX, targetY });
+
+        if (auto native = win.try_as<::IWindowNative>())
+        {
+            HWND hwnd = nullptr;
+            native->get_WindowHandle(&hwnd);
+            if (hwnd)
+            {
+                const BOOL darkMode = m_activeTheme.isDark ? TRUE : FALSE;
+                ::DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &darkMode, sizeof(darkMode));
+            }
+        }
+
+        return win;
+    }
+
+    void MainWindow::ShowFindReplaceDialog(bool focusReplace)
     {
         using namespace winrt::Microsoft::UI::Xaml;
         using namespace winrt::Microsoft::UI::Xaml::Controls;
@@ -1092,9 +1173,30 @@ int main()
             }
         }
 
+        // Reuse existing modeless Find/Replace window if already open
+        if (m_findWindow)
+        {
+            m_findWindow.Title(focusReplace ? L"Replace" : L"Find");
+            if (m_findWindowInput)
+            {
+                m_findWindowInput.Text(winrt::to_hstring(m_findState.findText));
+            }
+            m_findWindow.Activate();
+            if (focusReplace && m_replaceWindowInput)
+            {
+                m_replaceWindowInput.Focus(FocusState::Programmatic);
+                m_replaceWindowInput.SelectAll();
+            }
+            else if (m_findWindowInput)
+            {
+                m_findWindowInput.Focus(FocusState::Programmatic);
+                m_findWindowInput.SelectAll();
+            }
+            return;
+        }
+
         StackPanel root;
         root.Spacing(10);
-        root.MinWidth(520);
 
         TextBox findInput;
         findInput.Header(winrt::box_value(L"Find what:"));
@@ -1189,7 +1291,6 @@ int main()
             return btn;
         };
 
-        // Action buttons row (all with icons!)
         StackPanel actionsRow1, actionsRow2;
         actionsRow1.Orientation(Orientation::Horizontal);
         actionsRow1.Spacing(8);
@@ -1201,6 +1302,7 @@ int main()
         Button btnMarkAll = makeIconButton(L"\xE7C1", L"Mark All");
         Button btnReplace = makeIconButton(L"\xE8AC", L"Replace");
         Button btnReplaceAll = makeIconButton(L"\xE8AB", L"Replace All");
+        Button btnClose = makeIconButton(L"\xE711", L"Close");
 
         btnFindNext.Click([this, syncState, statusLabel](auto const &, auto const &)
         {
@@ -1243,12 +1345,12 @@ int main()
         actionsRow1.Children().Append(btnMarkAll);
         actionsRow2.Children().Append(btnReplace);
         actionsRow2.Children().Append(btnReplaceAll);
+        actionsRow2.Children().Append(btnClose);
 
         root.Children().Append(actionsRow1);
         root.Children().Append(actionsRow2);
 
-        // Enter inside Find/Replace triggers Find Next / Replace
-        findInput.KeyDown([this, syncState, statusLabel](auto const &, winrt::Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const &e)
+        findInput.KeyDown([this, syncState, statusLabel](auto const &, Input::KeyRoutedEventArgs const &e)
         {
             if (e.Key() == winrt::Windows::System::VirtualKey::Enter)
             {
@@ -1259,7 +1361,7 @@ int main()
                 e.Handled(true);
             }
         });
-        replaceInput.KeyDown([this, syncState, statusLabel](auto const &, winrt::Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const &e)
+        replaceInput.KeyDown([this, syncState, statusLabel](auto const &, Input::KeyRoutedEventArgs const &e)
         {
             if (e.Key() == winrt::Windows::System::VirtualKey::Enter)
             {
@@ -1271,28 +1373,38 @@ int main()
             }
         });
 
-        ContentDialog dlg;
-        dlg.XamlRoot(RootGrid().XamlRoot());
-        dlg.Title(winrt::box_value(focusReplace ? L"Replace" : L"Find"));
-        dlg.Content(root);
-        dlg.CloseButtonText(L"Close");
-        dlg.Opened([focusReplace, findInput, replaceInput](auto const &, auto const &)
+        m_findWindow = CreateModelessToolWindow(focusReplace ? L"Replace" : L"Find", 540, 420, root);
+        m_findWindowInput = findInput;
+        m_replaceWindowInput = replaceInput;
+
+        btnClose.Click([this](auto const &, auto const &)
         {
-            if (focusReplace)
+            if (m_findWindow) m_findWindow.Close();
+        });
+
+        m_findWindow.Closed([this, syncState](auto const &, auto const &)
+        {
+            syncState();
+            m_findWindow = nullptr;
+            m_findWindowInput = nullptr;
+            m_replaceWindowInput = nullptr;
+            if (!m_isClosed)
             {
-                replaceInput.Focus(FocusState::Programmatic);
-                replaceInput.SelectAll();
-            }
-            else
-            {
-                findInput.Focus(FocusState::Programmatic);
-                findInput.SelectAll();
+                if (auto t = ActiveTab(); t && t->editor) t->editor->Focus();
             }
         });
 
-        co_await dlg.ShowAsync();
-        syncState();
-        if (auto t = ActiveTab(); t && t->editor) t->editor->Focus();
+        m_findWindow.Activate();
+        if (focusReplace)
+        {
+            replaceInput.Focus(FocusState::Programmatic);
+            replaceInput.SelectAll();
+        }
+        else
+        {
+            findInput.Focus(FocusState::Programmatic);
+            findInput.SelectAll();
+        }
     }
 
     // ---- Native Win32 File Dialogs ----
@@ -1431,14 +1543,14 @@ int main()
         if (auto t = ActiveTab(); t && t->editor) t->editor->Call().SelectAll();
     }
 
-    winrt::Windows::Foundation::IAsyncAction MainWindow::OnShowFindClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    void MainWindow::OnShowFindClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
     {
-        co_await ShowFindReplaceDialog(false);
+        ShowFindReplaceDialog(false);
     }
 
-    winrt::Windows::Foundation::IAsyncAction MainWindow::OnShowReplaceClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    void MainWindow::OnShowReplaceClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
     {
-        co_await ShowFindReplaceDialog(true);
+        ShowFindReplaceDialog(true);
     }
 
     void MainWindow::OnFindNextClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
@@ -1568,13 +1680,19 @@ int main()
         co_await dlg.ShowAsync();
     }
 
-    winrt::Windows::Foundation::IAsyncAction MainWindow::OnShowThemesDialogClick(
+    void MainWindow::OnShowThemesDialogClick(
         winrt::Windows::Foundation::IInspectable const &,
         winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
     {
         using namespace winrt::Microsoft::UI::Xaml;
         using namespace winrt::Microsoft::UI::Xaml::Controls;
         using namespace winrt::Microsoft::UI::Xaml::Controls::Primitives;
+
+        if (m_themesWindow)
+        {
+            m_themesWindow.Activate();
+            return;
+        }
 
         const ::T27::Base16Palette originalTheme = m_activeTheme;
         const std::string originalId = m_settings.themeId;
@@ -1583,10 +1701,10 @@ int main()
         auto previewTheme = std::make_shared<::T27::Base16Palette>(m_activeTheme);
         auto previewId = std::make_shared<std::string>(m_settings.themeId);
         auto previewCustomPath = std::make_shared<std::wstring>(m_settings.customThemePath);
+        auto saved = std::make_shared<bool>(false);
 
         StackPanel root;
         root.Spacing(10);
-        root.MinWidth(480);
 
         // Filter row: Search box + All/Dark/Light buttons + Load YAML
         Grid filterRow;
@@ -1793,40 +1911,65 @@ int main()
         yamlRow.Children().Append(yamlStatus);
         root.Children().Append(yamlRow);
 
-        ContentDialog dlg;
-        dlg.XamlRoot(RootGrid().XamlRoot());
-        dlg.Title(winrt::box_value(L"Select Base16 Theme"));
-        dlg.Content(root);
-        dlg.PrimaryButtonText(L"Save");
-        dlg.CloseButtonText(L"Cancel");
-        dlg.DefaultButton(ContentDialogButton::Primary);
+        // Footer buttons: Save / Cancel
+        StackPanel footer;
+        footer.Orientation(Orientation::Horizontal);
+        footer.HorizontalAlignment(HorizontalAlignment::Right);
+        footer.Spacing(8);
 
-        const auto result = co_await dlg.ShowAsync();
-        if (result == ContentDialogResult::Primary)
+        Button btnSave, btnCancel;
+        btnSave.Content(winrt::box_value(L"Save"));
+        btnCancel.Content(winrt::box_value(L"Cancel"));
+        footer.Children().Append(btnSave);
+        footer.Children().Append(btnCancel);
+        root.Children().Append(footer);
+
+        m_themesWindow = CreateModelessToolWindow(L"Select Base16 Theme", 540, 540, root);
+
+        btnSave.Click([this, saved, previewId, previewCustomPath, previewTheme](auto const &, auto const &)
         {
+            *saved = true;
             m_settings.themeId = *previewId;
             m_settings.customThemePath = *previewCustomPath;
             m_activeTheme = *previewTheme;
             m_theme = &m_activeTheme;
             ApplyThemeToChromeAndTabs(*m_theme);
             ::T27::SaveSettings(m_settings);
-        }
-        else
+            if (m_themesWindow) m_themesWindow.Close();
+        });
+        btnCancel.Click([this](auto const &, auto const &)
         {
-            m_settings.themeId = originalId;
-            m_settings.customThemePath = originalCustomPath;
-            m_activeTheme = originalTheme;
-            m_theme = &m_activeTheme;
-            ApplyThemeToChromeAndTabs(*m_theme);
-        }
+            if (m_themesWindow) m_themesWindow.Close();
+        });
+
+        m_themesWindow.Closed([this, saved, originalId, originalCustomPath, originalTheme](auto const &, auto const &)
+        {
+            m_themesWindow = nullptr;
+            if (!*saved && !m_isClosed)
+            {
+                m_settings.themeId = originalId;
+                m_settings.customThemePath = originalCustomPath;
+                m_activeTheme = originalTheme;
+                m_theme = &m_activeTheme;
+                ApplyThemeToChromeAndTabs(*m_theme);
+            }
+        });
+
+        m_themesWindow.Activate();
     }
 
-    winrt::Windows::Foundation::IAsyncAction MainWindow::OnShowOptionsDialogClick(
+    void MainWindow::OnShowOptionsDialogClick(
         winrt::Windows::Foundation::IInspectable const &,
         winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
     {
         using namespace winrt::Microsoft::UI::Xaml;
         using namespace winrt::Microsoft::UI::Xaml::Controls;
+
+        if (m_optionsWindow)
+        {
+            m_optionsWindow.Activate();
+            return;
+        }
 
         if (m_cachedFonts.empty())
         {
@@ -1835,7 +1978,6 @@ int main()
 
         StackPanel root;
         root.Spacing(12);
-        root.MinWidth(480);
 
         // ---- Font Section ----
         TextBlock fontHeader;
@@ -2000,18 +2142,35 @@ int main()
         togglesRow.Children().Append(wrapToggle);
         root.Children().Append(togglesRow);
 
-        // Open settings.toml button (blitter-style)
-        ContentDialog dlg;
-        dlg.XamlRoot(RootGrid().XamlRoot());
-        dlg.Title(winrt::box_value(L"Options"));
-        dlg.Content(root);
-        dlg.PrimaryButtonText(L"Save");
-        dlg.SecondaryButtonText(L"Open settings.toml");
-        dlg.CloseButtonText(L"Cancel");
-        dlg.DefaultButton(ContentDialogButton::Primary);
+        // Footer buttons: Open settings.toml | Save | Cancel
+        Grid footer;
+        ColumnDefinition ft0, ft1;
+        ft0.Width(GridLengthHelper::FromValueAndType(1.0, GridUnitType::Star));
+        ft1.Width(GridLengthHelper::Auto());
+        footer.ColumnDefinitions().Append(ft0);
+        footer.ColumnDefinitions().Append(ft1);
 
-        const auto result = co_await dlg.ShowAsync();
-        if (result == ContentDialogResult::Primary)
+        Button btnOpenToml;
+        btnOpenToml.Content(winrt::box_value(L"Open settings.toml"));
+        Grid::SetColumn(btnOpenToml, 0);
+
+        StackPanel rightBtns;
+        rightBtns.Orientation(Orientation::Horizontal);
+        rightBtns.Spacing(8);
+        Button btnSave, btnCancel;
+        btnSave.Content(winrt::box_value(L"Save"));
+        btnCancel.Content(winrt::box_value(L"Cancel"));
+        rightBtns.Children().Append(btnSave);
+        rightBtns.Children().Append(btnCancel);
+        Grid::SetColumn(rightBtns, 1);
+
+        footer.Children().Append(btnOpenToml);
+        footer.Children().Append(rightBtns);
+        root.Children().Append(footer);
+
+        m_optionsWindow = CreateModelessToolWindow(L"Options", 540, 490, root);
+
+        btnSave.Click([this, selectedFont, sizeBox, tabWidthBox, largeFileBox, spacesToggle, wrapToggle](auto const &, auto const &)
         {
             if (!selectedFont->empty())
             {
@@ -2046,12 +2205,24 @@ int main()
                 }
             }
             ::T27::SaveSettings(m_settings);
-        }
-        else if (result == ContentDialogResult::Secondary)
+            if (m_optionsWindow) m_optionsWindow.Close();
+        });
+        btnOpenToml.Click([this](auto const &, auto const &)
         {
             ::T27::SaveSettings(m_settings);
             OpenFileInTab(::T27::GetSettingsFilePath());
-        }
+            if (m_optionsWindow) m_optionsWindow.Close();
+        });
+        btnCancel.Click([this](auto const &, auto const &)
+        {
+            if (m_optionsWindow) m_optionsWindow.Close();
+        });
+        m_optionsWindow.Closed([this](auto const &, auto const &)
+        {
+            m_optionsWindow = nullptr;
+        });
+
+        m_optionsWindow.Activate();
     }
 
     void MainWindow::OnZoomInClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
