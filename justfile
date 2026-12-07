@@ -41,6 +41,15 @@ selftest configuration="Release" target_platform=platform: (build configuration 
     start /wait "" "bin\{{target_platform}}\{{configuration}}\T27.exe" --selftest --selftest-log "temp\selftest.log"
     type "temp\selftest.log"
 
+# Stage Release x64 + ARM64 payloads and build MSIS 3.x installers + bundle.
+release version="0.1.0": build-release
+    if exist dist\stage rmdir /s /q dist\stage
+    robocopy bin\x64\Release dist\stage\x64 /E /XF *.pdb *.lib *.exp *.ilk *.iobj *.ipdb *.winmd /NFL /NDL /NJH /NJS >nul & if errorlevel 8 exit /b 1
+    robocopy bin\ARM64\Release dist\stage\arm64 /E /XF *.pdb *.lib *.exp *.ilk *.iobj *.ipdb *.winmd /NFL /NDL /NJH /NJS >nul & if errorlevel 8 exit /b 1
+    C:\NGBT\MSIS\msis-3.x\bootstrap\msis-x64.exe /TEMPLATEFOLDER:C:\NGBT\MSIS\msis-3.x\templates /SET:PRODUCT_VERSION={{version}} /SET:PLATFORM=x64 /BUILD /STANDALONE setup\t27.msis
+    C:\NGBT\MSIS\msis-3.x\bootstrap\msis-x64.exe /TEMPLATEFOLDER:C:\NGBT\MSIS\msis-3.x\templates /SET:PRODUCT_VERSION={{version}} /SET:PLATFORM=arm64 /BUILD /STANDALONE setup\t27.msis
+    C:\NGBT\MSIS\msis-3.x\bootstrap\msis-x64.exe /TEMPLATEFOLDER:C:\NGBT\MSIS\msis-3.x\templates /SET:PRODUCT_VERSION={{version}} /BUILD setup\t27-bundle.msis
+
 # Clean generated build output.
 clean:
     if exist bin rmdir /s /q bin
