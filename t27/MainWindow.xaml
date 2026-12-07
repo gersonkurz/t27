@@ -233,11 +233,8 @@
                         </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
                     <MenuFlyoutSeparator />
-                    <MenuFlyoutItem Text="Options..." Click="OnShowOptionsDialogClick">
+                    <MenuFlyoutItem Text="Options..." Click="OnShowOptionsDialogClick" KeyboardAcceleratorTextOverride="Ctrl+,">
                         <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE713;" /></MenuFlyoutItem.Icon>
-                        <MenuFlyoutItem.KeyboardAccelerators>
-                            <KeyboardAccelerator Modifiers="Control" Key="188" />
-                        </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
                 </MenuBarItem>
             </MenuBar>

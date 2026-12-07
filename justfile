@@ -42,8 +42,11 @@ run-log configuration="Release" target_platform=platform: (build configuration t
 
 # Build and run the automated GUI self-test (including 100 MB async ILoader benchmark).
 selftest configuration="Release" target_platform=platform: (build configuration target_platform)
+    if exist temp\selftest.log del /f /q temp\selftest.log
     start /wait "" "bin\{{target_platform}}\{{configuration}}\T27.exe" --selftest --selftest-log "temp\selftest.log"
+    if not exist temp\selftest.log (echo ERROR: selftest did not produce temp\selftest.log & exit /b 1)
     type "temp\selftest.log"
+    findstr /C:"SELFTEST RESULT: PASS" temp\selftest.log >nul || exit /b 1
 
 # Stage Release x64 + ARM64 payloads and build MSIS 3.x installers + bundle.
 release version="0.1.0": build-release
