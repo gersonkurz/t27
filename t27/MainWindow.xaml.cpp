@@ -64,6 +64,62 @@ namespace winrt::T27::implementation
             return elevated;
         }
 
+        // SciTE-compatible backslash escape transformer (\n, \r, \t, \a, \b, \f, \v, \\, \xHH)
+        std::string UnSlash(std::string_view input)
+        {
+            std::string out;
+            out.reserve(input.size());
+            auto hexVal = [](char c) -> int
+            {
+                if (c >= '0' && c <= '9') return c - '0';
+                if (c >= 'a' && c <= 'f') return 10 + (c - 'a');
+                if (c >= 'A' && c <= 'F') return 10 + (c - 'A');
+                return -1;
+            };
+            for (size_t i = 0; i < input.size(); ++i)
+            {
+                if (input[i] == '\\' && i + 1 < input.size())
+                {
+                    const char next = input[++i];
+                    switch (next)
+                    {
+                    case 'n': out.push_back('\n'); break;
+                    case 'r': out.push_back('\r'); break;
+                    case 't': out.push_back('\t'); break;
+                    case 'a': out.push_back('\a'); break;
+                    case 'b': out.push_back('\b'); break;
+                    case 'f': out.push_back('\f'); break;
+                    case 'v': out.push_back('\v'); break;
+                    case '\\': out.push_back('\\'); break;
+                    case 'x':
+                        if (i + 2 < input.size())
+                        {
+                            const int hi = hexVal(input[i + 1]);
+                            const int lo = hexVal(input[i + 2]);
+                            if (hi >= 0 && lo >= 0)
+                            {
+                                out.push_back(static_cast<char>((hi << 4) | lo));
+                                i += 2;
+                                break;
+                            }
+                        }
+                        out.push_back('\\');
+                        out.push_back('x');
+                        break;
+                    default:
+                        out.push_back('\\');
+                        out.push_back(next);
+                        break;
+                    }
+                }
+                else
+                {
+                    out.push_back(input[i]);
+                }
+            }
+            return out;
+        }
+
         constexpr const char *kWelcomeSample =
 R"cpp(// T27 — Native WinUI 3 + Direct2D/DirectWrite + Scintilla + Lexilla
 // Shortcuts: Ctrl+N New | Ctrl+O Open | Ctrl+S Save | Ctrl+F Find | Ctrl+H Replace | Ctrl+W Close
@@ -156,8 +212,11 @@ int main()
         m_theme = &m_activeTheme;
         WordWrapMenuItem().IsChecked(m_settings.wordWrap);
         WordWrapToolbarToggle().IsChecked(m_settings.wordWrap);
+        DockRightMenuItem().IsChecked(m_settings.outputDockRight);
+        ApplyOutputDockLayout(m_settings.outputDockRight);
 
         PopulateThemeMenu();
+        PopulateRecentFilesMenus();
         ApplyThemeToChromeAndTabs(*m_theme);
 
         // Create initial welcome tab
@@ -231,6 +290,104 @@ int main()
                 ::T27::SaveSettings(m_settings);
             });
             ThemeMenu().Items().Append(item);
+        }
+    }
+
+    void MainWindow::PopulateRecentFilesMenus()
+    {
+        auto fillMenu = [this](winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem const &menu)
+        {
+            menu.Items().Clear();
+            if (m_settings.recentFiles.empty())
+            {
+                winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem emptyItem;
+                emptyItem.Text(L"(No recent files)");
+                emptyItem.IsEnabled(false);
+                menu.Items().Append(emptyItem);
+                return;
+            }
+
+            int idx = 1;
+            for (const auto &path : m_settings.recentFiles)
+            {
+                winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem item;
+                const std::filesystem::path p(path);
+                const std::wstring name = p.filename().wstring();
+                const std::wstring parent = p.parent_path().wstring();
+                item.Text(std::format(L"{}. {}  ({})", idx++, name.empty() ? path : name, parent));
+                item.Click([this, path](auto const &, auto const &)
+                {
+                    OpenFileInTab(path);
+                });
+                menu.Items().Append(item);
+            }
+
+            menu.Items().Append(winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSeparator());
+            winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem clearItem;
+            clearItem.Text(L"Clear Recent Files");
+            clearItem.Click([this](auto const &, auto const &)
+            {
+                m_settings.recentFiles.clear();
+                ::T27::SaveSettings(m_settings);
+                PopulateRecentFilesMenus();
+            });
+            menu.Items().Append(clearItem);
+        };
+
+        fillMenu(RecentFilesMenu());
+        fillMenu(BurgerRecentMenu());
+    }
+
+    void MainWindow::AddToRecentFiles(const std::wstring &filePath)
+    {
+        ::T27::RecordRecentFile(m_settings, filePath);
+        ::T27::SaveSettings(m_settings);
+        PopulateRecentFilesMenus();
+    }
+
+    void MainWindow::ApplyOutputDockLayout(bool dockRight)
+    {
+        using namespace winrt::Microsoft::UI::Xaml;
+        using namespace winrt::Microsoft::UI::Xaml::Controls;
+
+        m_settings.outputDockRight = dockRight;
+        DockRightMenuItem().IsChecked(dockRight);
+
+        if (dockRight)
+        {
+            Grid::SetRow(EditorTabs(), 0);
+            Grid::SetColumn(EditorTabs(), 0);
+            Grid::SetRowSpan(EditorTabs(), 2);
+            Grid::SetColumnSpan(EditorTabs(), 1);
+
+            Grid::SetRow(BottomPanel(), 0);
+            Grid::SetColumn(BottomPanel(), 1);
+            Grid::SetRowSpan(BottomPanel(), 2);
+            Grid::SetColumnSpan(BottomPanel(), 1);
+
+            BottomPanel().Width(420.0);
+            BottomPanel().Height(std::numeric_limits<double>::quiet_NaN());
+            BottomPanel().BorderThickness(ThicknessHelper::FromLengths(1, 0, 0, 0));
+            DockToggleIcon().Glyph(L"\xE90E");
+            DockToggleLabel().Text(L"Dock Bottom");
+        }
+        else
+        {
+            Grid::SetRow(EditorTabs(), 0);
+            Grid::SetColumn(EditorTabs(), 0);
+            Grid::SetRowSpan(EditorTabs(), 1);
+            Grid::SetColumnSpan(EditorTabs(), 2);
+
+            Grid::SetRow(BottomPanel(), 1);
+            Grid::SetColumn(BottomPanel(), 0);
+            Grid::SetRowSpan(BottomPanel(), 1);
+            Grid::SetColumnSpan(BottomPanel(), 2);
+
+            BottomPanel().Width(std::numeric_limits<double>::quiet_NaN());
+            BottomPanel().Height(230.0);
+            BottomPanel().BorderThickness(ThicknessHelper::FromLengths(0, 1, 0, 0));
+            DockToggleIcon().Glyph(L"\xE90D");
+            DockToggleLabel().Text(L"Dock Right");
         }
     }
 
@@ -312,9 +469,6 @@ int main()
             ::DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &darkMode, sizeof(darkMode));
         }
 
-        FindBar().Background(bg01);
-        FindBar().BorderBrush(border02);
-        FindStatusText().Foreground(fg03);
         BottomPanel().Background(bg01);
         BottomPanel().BorderBrush(border02);
         FifStatusText().Foreground(fg03);
@@ -515,6 +669,7 @@ int main()
                     }
 
                     UpdateTabHeader(t);
+                    AddToRecentFiles(t->filePath);
                     if (ActiveTab() == t)
                     {
                         UpdateStatusBar();
@@ -567,6 +722,7 @@ int main()
         }
 
         UpdateTabHeader(tab);
+        AddToRecentFiles(targetPath);
         UpdateStatusBar();
         StatusText().Text(L"Saved " + tab->title);
         return true;
@@ -672,62 +828,78 @@ int main()
         }
     }
 
-    // ---- Find / Replace ----
+    // ---- SciTE-grade Find / Replace ----
 
-    Scintilla::FindOption MainWindow::CurrentFindFlags() noexcept
+    std::string MainWindow::EffectivePattern(const std::string &raw) const
+    {
+        return m_findState.transformBackslash ? UnSlash(raw) : raw;
+    }
+
+    Scintilla::FindOption MainWindow::BuildFindFlags() const noexcept
     {
         Scintilla::FindOption flags = Scintilla::FindOption::None;
-        if (MatchCaseToggle().IsChecked().GetBoolean())
+        if (m_findState.matchCase)
         {
             flags = flags | Scintilla::FindOption::MatchCase;
         }
-        if (WholeWordToggle().IsChecked().GetBoolean())
+        if (m_findState.wholeWord)
         {
             flags = flags | Scintilla::FindOption::WholeWord;
         }
-        if (RegexToggle().IsChecked().GetBoolean())
+        if (m_findState.useRegex)
         {
             flags = flags | Scintilla::FindOption::RegExp | Scintilla::FindOption::Cxx11RegEx;
         }
         return flags;
     }
 
-    bool MainWindow::FindMatch(bool forward, bool incremental)
+    bool MainWindow::FindMatch(bool forward, std::wstring *statusOut)
     {
         auto tab = ActiveTab();
         if (!tab || !tab->editor)
         {
             return false;
         }
-        const std::string needle = winrt::to_string(FindBox().Text());
+        const std::string needle = EffectivePattern(m_findState.findText);
         if (needle.empty())
         {
-            FindStatusText().Text(L"");
+            if (statusOut) *statusOut = L"Enter text to find";
             return false;
         }
 
         auto &sci = tab->editor->Call();
         const Scintilla::Position docLen = sci.Length();
-        sci.SetSearchFlags(CurrentFindFlags());
+        const Scintilla::Position rangeStart = m_findState.inSelection ? sci.SelectionStart() : 0;
+        const Scintilla::Position rangeEnd = m_findState.inSelection ? sci.SelectionEnd() : docLen;
 
-        Scintilla::Position startPos = 0;
-        Scintilla::Position endPos = docLen;
-        if (forward)
+        sci.SetSearchFlags(BuildFindFlags());
+
+        Scintilla::Position startPos = rangeStart;
+        Scintilla::Position endPos = rangeEnd;
+        if (!m_findState.inSelection)
         {
-            startPos = incremental ? sci.SelectionStart() : sci.SelectionEnd();
-            endPos = docLen;
+            if (forward)
+            {
+                startPos = sci.SelectionEnd();
+                endPos = docLen;
+            }
+            else
+            {
+                startPos = sci.SelectionStart();
+                endPos = 0;
+            }
         }
-        else
+        else if (!forward)
         {
-            startPos = sci.SelectionStart();
-            endPos = 0;
+            startPos = rangeEnd;
+            endPos = rangeStart;
         }
 
         sci.SetTargetRange(startPos, endPos);
         Scintilla::Position found = sci.SearchInTarget(needle);
 
-        // Wrap around
-        if (found < 0)
+        // Wrap around if enabled and not restricted to selection
+        if (found < 0 && m_findState.wrapAround && !m_findState.inSelection)
         {
             sci.SetTargetRange(forward ? 0 : docLen, forward ? docLen : 0);
             found = sci.SearchInTarget(needle);
@@ -738,92 +910,389 @@ int main()
             const Scintilla::Position matchEnd = sci.TargetEnd();
             sci.SetSel(found, matchEnd);
             sci.ScrollCaret();
-            FindStatusText().Text(std::format(L"Match at Ln {}", sci.LineFromPosition(found) + 1));
+            if (statusOut)
+            {
+                *statusOut = std::format(L"Found at Ln {}, Col {}", sci.LineFromPosition(found) + 1, sci.Column(found) + 1);
+            }
             return true;
         }
 
-        FindStatusText().Text(L"No matches");
+        if (statusOut) *statusOut = L"No matches found";
         return false;
     }
 
-    void MainWindow::ReplaceCurrent()
+    bool MainWindow::ReplaceCurrent(std::wstring *statusOut)
     {
         auto tab = ActiveTab();
         if (!tab || !tab->editor)
         {
-            return;
+            return false;
         }
-        const std::string needle = winrt::to_string(FindBox().Text());
+        const std::string needle = EffectivePattern(m_findState.findText);
         if (needle.empty())
         {
-            return;
+            if (statusOut) *statusOut = L"Enter text to find";
+            return false;
         }
-        const std::string replacement = winrt::to_string(ReplaceBox().Text());
+        const std::string replacement = EffectivePattern(m_findState.replaceText);
         auto &sci = tab->editor->Call();
 
-        // If current selection matches needle, replace it
         const Scintilla::Position selStart = sci.SelectionStart();
         const Scintilla::Position selEnd = sci.SelectionEnd();
+        bool replaced = false;
         if (selEnd > selStart)
         {
-            sci.SetSearchFlags(CurrentFindFlags());
+            sci.SetSearchFlags(BuildFindFlags());
             sci.SetTargetRange(selStart, selEnd);
             if (sci.SearchInTarget(needle) == selStart && sci.TargetEnd() == selEnd)
             {
-                if (RegexToggle().IsChecked().GetBoolean())
-                {
-                    sci.ReplaceTargetRE(replacement);
-                }
-                else
-                {
-                    sci.ReplaceTarget(replacement);
-                }
-                sci.SetSel(selStart + static_cast<Scintilla::Position>(replacement.size()),
-                           selStart + static_cast<Scintilla::Position>(replacement.size()));
+                const Scintilla::Position newLen = m_findState.useRegex
+                    ? sci.ReplaceTargetRE(replacement)
+                    : sci.ReplaceTarget(replacement);
+                sci.SetSel(selStart + newLen, selStart + newLen);
+                replaced = true;
             }
         }
-        FindMatch(true, false);
+
+        const bool nextFound = FindMatch(!m_findState.reverseDirection, statusOut);
+        if (replaced && !nextFound && statusOut)
+        {
+            *statusOut = L"Replaced (no more matches)";
+        }
+        return replaced;
     }
 
-    void MainWindow::ReplaceAll()
+    int MainWindow::ReplaceAll(std::wstring *statusOut)
     {
         auto tab = ActiveTab();
         if (!tab || !tab->editor)
         {
-            return;
+            return 0;
         }
-        const std::string needle = winrt::to_string(FindBox().Text());
+        const std::string needle = EffectivePattern(m_findState.findText);
         if (needle.empty())
         {
-            return;
+            if (statusOut) *statusOut = L"Enter text to find";
+            return 0;
         }
-        const std::string replacement = winrt::to_string(ReplaceBox().Text());
-        const bool isRegex = RegexToggle().IsChecked().GetBoolean();
-
+        const std::string replacement = EffectivePattern(m_findState.replaceText);
         auto &sci = tab->editor->Call();
-        sci.SetSearchFlags(CurrentFindFlags());
+
+        Scintilla::Position startBound = 0;
+        Scintilla::Position endBound = sci.Length();
+        if (m_findState.inSelection && sci.SelectionEnd() > sci.SelectionStart())
+        {
+            startBound = sci.SelectionStart();
+            endBound = sci.SelectionEnd();
+        }
+
+        sci.SetSearchFlags(BuildFindFlags());
         sci.BeginUndoAction();
 
-        Scintilla::Position pos = 0;
+        Scintilla::Position pos = startBound;
         int count = 0;
-        while (pos <= sci.Length())
+        while (pos <= endBound)
         {
-            sci.SetTargetRange(pos, sci.Length());
+            sci.SetTargetRange(pos, endBound);
             const Scintilla::Position found = sci.SearchInTarget(needle);
             if (found < 0)
             {
                 break;
             }
             const Scintilla::Position matchEnd = sci.TargetEnd();
-            const Scintilla::Position replacedLen = isRegex
+            const Scintilla::Position origMatchLen = matchEnd - found;
+            const Scintilla::Position replacedLen = m_findState.useRegex
                 ? sci.ReplaceTargetRE(replacement)
                 : sci.ReplaceTarget(replacement);
-            pos = found + std::max<Scintilla::Position>(replacedLen, (matchEnd == found) ? 1 : 0);
+            endBound += (replacedLen - origMatchLen);
+            pos = found + std::max<Scintilla::Position>(replacedLen, (origMatchLen == 0) ? 1 : 0);
             ++count;
         }
 
         sci.EndUndoAction();
-        FindStatusText().Text(std::format(L"Replaced {} occurrence(s)", count));
+        if (statusOut)
+        {
+            *statusOut = std::format(L"Replaced {} occurrence(s)", count);
+        }
+        return count;
+    }
+
+    int MainWindow::MarkAllMatches(std::wstring *statusOut)
+    {
+        auto tab = ActiveTab();
+        if (!tab || !tab->editor)
+        {
+            return 0;
+        }
+        const std::string needle = EffectivePattern(m_findState.findText);
+        auto &sci = tab->editor->Call();
+
+        constexpr int kMarkIndicator = 8;
+        sci.IndicSetStyle(kMarkIndicator, Scintilla::IndicatorStyle::RoundBox);
+        sci.IndicSetFore(kMarkIndicator, ::T27::RgbToSci(m_activeTheme.base[0x0A]));
+        sci.IndicSetAlpha(kMarkIndicator, static_cast<Scintilla::Alpha>(90));
+        sci.IndicSetOutlineAlpha(kMarkIndicator, static_cast<Scintilla::Alpha>(180));
+        sci.SetIndicatorCurrent(kMarkIndicator);
+        sci.IndicatorClearRange(0, sci.Length());
+
+        if (needle.empty())
+        {
+            if (statusOut) *statusOut = L"Cleared marks";
+            return 0;
+        }
+
+        sci.SetSearchFlags(BuildFindFlags());
+        Scintilla::Position pos = 0;
+        const Scintilla::Position docLen = sci.Length();
+        int count = 0;
+        while (pos < docLen)
+        {
+            sci.SetTargetRange(pos, docLen);
+            const Scintilla::Position found = sci.SearchInTarget(needle);
+            if (found < 0) break;
+            const Scintilla::Position matchEnd = sci.TargetEnd();
+            const Scintilla::Position len = matchEnd - found;
+            if (len > 0)
+            {
+                sci.IndicatorFillRange(found, len);
+                ++count;
+                pos = matchEnd;
+            }
+            else
+            {
+                pos = found + 1;
+            }
+        }
+
+        if (statusOut)
+        {
+            *statusOut = std::format(L"Marked {} occurrence(s)", count);
+        }
+        return count;
+    }
+
+    winrt::Windows::Foundation::IAsyncAction MainWindow::ShowFindReplaceDialog(bool focusReplace)
+    {
+        using namespace winrt::Microsoft::UI::Xaml;
+        using namespace winrt::Microsoft::UI::Xaml::Controls;
+
+        // Pre-populate Find what from current single-line selection if available
+        if (auto tab = ActiveTab(); tab && tab->editor)
+        {
+            auto &sci = tab->editor->Call();
+            const Scintilla::Position selStart = sci.SelectionStart();
+            const Scintilla::Position selEnd = sci.SelectionEnd();
+            if (selEnd > selStart && (selEnd - selStart) <= 128)
+            {
+                const std::string sel = sci.GetSelText();
+                if (!sel.empty() && sel.find('\n') == std::string::npos && sel.find('\r') == std::string::npos)
+                {
+                    m_findState.findText = sel;
+                }
+            }
+        }
+
+        StackPanel root;
+        root.Spacing(10);
+        root.MinWidth(520);
+
+        TextBox findInput;
+        findInput.Header(winrt::box_value(L"Find what:"));
+        findInput.PlaceholderText(L"Text, regex, or backslash expression (e.g. \\n, \\t)...");
+        findInput.Text(winrt::to_hstring(m_findState.findText));
+        root.Children().Append(findInput);
+
+        TextBox replaceInput;
+        replaceInput.Header(winrt::box_value(L"Replace with:"));
+        replaceInput.PlaceholderText(L"Replacement text...");
+        replaceInput.Text(winrt::to_hstring(m_findState.replaceText));
+        root.Children().Append(replaceInput);
+
+        // Two-column SciTE options grid
+        Grid optsGrid;
+        ColumnDefinition oc0, oc1;
+        oc0.Width(GridLengthHelper::FromValueAndType(1.0, GridUnitType::Star));
+        oc1.Width(GridLengthHelper::FromValueAndType(1.0, GridUnitType::Star));
+        optsGrid.ColumnDefinitions().Append(oc0);
+        optsGrid.ColumnDefinitions().Append(oc1);
+        optsGrid.ColumnSpacing(12);
+
+        StackPanel leftOpts, rightOpts;
+        leftOpts.Spacing(2);
+        rightOpts.Spacing(2);
+
+        CheckBox cbWholeWord, cbMatchCase, cbRegex, cbBackslash, cbWrap, cbInSel, cbReverse;
+        cbWholeWord.Content(winrt::box_value(L"Match whole word only"));
+        cbWholeWord.IsChecked(m_findState.wholeWord);
+        cbMatchCase.Content(winrt::box_value(L"Match case"));
+        cbMatchCase.IsChecked(m_findState.matchCase);
+        cbRegex.Content(winrt::box_value(L"Regular expression"));
+        cbRegex.IsChecked(m_findState.useRegex);
+        cbBackslash.Content(winrt::box_value(L"Transform backslash expressions"));
+        cbBackslash.IsChecked(m_findState.transformBackslash);
+
+        cbWrap.Content(winrt::box_value(L"Wrap around"));
+        cbWrap.IsChecked(m_findState.wrapAround);
+        cbInSel.Content(winrt::box_value(L"Search only in selection"));
+        cbInSel.IsChecked(m_findState.inSelection);
+        cbReverse.Content(winrt::box_value(L"Reverse direction"));
+        cbReverse.IsChecked(m_findState.reverseDirection);
+
+        leftOpts.Children().Append(cbWholeWord);
+        leftOpts.Children().Append(cbMatchCase);
+        leftOpts.Children().Append(cbRegex);
+        leftOpts.Children().Append(cbBackslash);
+
+        rightOpts.Children().Append(cbWrap);
+        rightOpts.Children().Append(cbInSel);
+        rightOpts.Children().Append(cbReverse);
+
+        Grid::SetColumn(leftOpts, 0);
+        Grid::SetColumn(rightOpts, 1);
+        optsGrid.Children().Append(leftOpts);
+        optsGrid.Children().Append(rightOpts);
+        root.Children().Append(optsGrid);
+
+        // Status feedback line
+        TextBlock statusLabel;
+        statusLabel.FontSize(12);
+        statusLabel.Opacity(0.8);
+        root.Children().Append(statusLabel);
+
+        auto syncState = [this, findInput, replaceInput, cbWholeWord, cbMatchCase, cbRegex, cbBackslash, cbWrap, cbInSel, cbReverse]()
+        {
+            m_findState.findText = winrt::to_string(findInput.Text());
+            m_findState.replaceText = winrt::to_string(replaceInput.Text());
+            m_findState.wholeWord = cbWholeWord.IsChecked().GetBoolean();
+            m_findState.matchCase = cbMatchCase.IsChecked().GetBoolean();
+            m_findState.useRegex = cbRegex.IsChecked().GetBoolean();
+            m_findState.transformBackslash = cbBackslash.IsChecked().GetBoolean();
+            m_findState.wrapAround = cbWrap.IsChecked().GetBoolean();
+            m_findState.inSelection = cbInSel.IsChecked().GetBoolean();
+            m_findState.reverseDirection = cbReverse.IsChecked().GetBoolean();
+        };
+
+        auto makeIconButton = [](const wchar_t *glyph, const wchar_t *label) -> Button
+        {
+            Button btn;
+            StackPanel sp;
+            sp.Orientation(Orientation::Horizontal);
+            sp.Spacing(6);
+            FontIcon icon;
+            icon.Glyph(glyph);
+            icon.FontSize(14);
+            TextBlock tb;
+            tb.Text(label);
+            sp.Children().Append(icon);
+            sp.Children().Append(tb);
+            btn.Content(sp);
+            return btn;
+        };
+
+        // Action buttons row (all with icons!)
+        StackPanel actionsRow1, actionsRow2;
+        actionsRow1.Orientation(Orientation::Horizontal);
+        actionsRow1.Spacing(8);
+        actionsRow2.Orientation(Orientation::Horizontal);
+        actionsRow2.Spacing(8);
+
+        Button btnFindNext = makeIconButton(L"\xE74B", L"Find Next");
+        Button btnFindPrev = makeIconButton(L"\xE74A", L"Find Previous");
+        Button btnMarkAll = makeIconButton(L"\xE7C1", L"Mark All");
+        Button btnReplace = makeIconButton(L"\xE8AC", L"Replace");
+        Button btnReplaceAll = makeIconButton(L"\xE8AB", L"Replace All");
+
+        btnFindNext.Click([this, syncState, statusLabel](auto const &, auto const &)
+        {
+            syncState();
+            std::wstring st;
+            FindMatch(!m_findState.reverseDirection, &st);
+            statusLabel.Text(st);
+        });
+        btnFindPrev.Click([this, syncState, statusLabel](auto const &, auto const &)
+        {
+            syncState();
+            std::wstring st;
+            FindMatch(m_findState.reverseDirection, &st);
+            statusLabel.Text(st);
+        });
+        btnMarkAll.Click([this, syncState, statusLabel](auto const &, auto const &)
+        {
+            syncState();
+            std::wstring st;
+            MarkAllMatches(&st);
+            statusLabel.Text(st);
+        });
+        btnReplace.Click([this, syncState, statusLabel](auto const &, auto const &)
+        {
+            syncState();
+            std::wstring st;
+            ReplaceCurrent(&st);
+            statusLabel.Text(st);
+        });
+        btnReplaceAll.Click([this, syncState, statusLabel](auto const &, auto const &)
+        {
+            syncState();
+            std::wstring st;
+            ReplaceAll(&st);
+            statusLabel.Text(st);
+        });
+
+        actionsRow1.Children().Append(btnFindNext);
+        actionsRow1.Children().Append(btnFindPrev);
+        actionsRow1.Children().Append(btnMarkAll);
+        actionsRow2.Children().Append(btnReplace);
+        actionsRow2.Children().Append(btnReplaceAll);
+
+        root.Children().Append(actionsRow1);
+        root.Children().Append(actionsRow2);
+
+        // Enter inside Find/Replace triggers Find Next / Replace
+        findInput.KeyDown([this, syncState, statusLabel](auto const &, winrt::Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const &e)
+        {
+            if (e.Key() == winrt::Windows::System::VirtualKey::Enter)
+            {
+                syncState();
+                std::wstring st;
+                FindMatch(!m_findState.reverseDirection, &st);
+                statusLabel.Text(st);
+                e.Handled(true);
+            }
+        });
+        replaceInput.KeyDown([this, syncState, statusLabel](auto const &, winrt::Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const &e)
+        {
+            if (e.Key() == winrt::Windows::System::VirtualKey::Enter)
+            {
+                syncState();
+                std::wstring st;
+                ReplaceCurrent(&st);
+                statusLabel.Text(st);
+                e.Handled(true);
+            }
+        });
+
+        ContentDialog dlg;
+        dlg.XamlRoot(RootGrid().XamlRoot());
+        dlg.Title(winrt::box_value(focusReplace ? L"Replace" : L"Find"));
+        dlg.Content(root);
+        dlg.CloseButtonText(L"Close");
+        dlg.Opened([focusReplace, findInput, replaceInput](auto const &, auto const &)
+        {
+            if (focusReplace)
+            {
+                replaceInput.Focus(FocusState::Programmatic);
+                replaceInput.SelectAll();
+            }
+            else
+            {
+                findInput.Focus(FocusState::Programmatic);
+                findInput.SelectAll();
+            }
+        });
+
+        co_await dlg.ShowAsync();
+        syncState();
+        if (auto t = ActiveTab(); t && t->editor) t->editor->Focus();
     }
 
     // ---- Native Win32 File Dialogs ----
@@ -962,79 +1431,50 @@ int main()
         if (auto t = ActiveTab(); t && t->editor) t->editor->Call().SelectAll();
     }
 
-    void MainWindow::OnShowFindClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    winrt::Windows::Foundation::IAsyncAction MainWindow::OnShowFindClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
     {
-        FindBar().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Visible);
-        ReplaceRow().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
-        FindBox().Focus(winrt::Microsoft::UI::Xaml::FocusState::Programmatic);
-        FindBox().SelectAll();
+        co_await ShowFindReplaceDialog(false);
     }
 
-    void MainWindow::OnShowReplaceClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    winrt::Windows::Foundation::IAsyncAction MainWindow::OnShowReplaceClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
     {
-        FindBar().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Visible);
-        ReplaceRow().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Visible);
-        FindBox().Focus(winrt::Microsoft::UI::Xaml::FocusState::Programmatic);
-        FindBox().SelectAll();
-    }
-
-    void MainWindow::OnCloseFindClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
-    {
-        FindBar().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
-        if (auto t = ActiveTab(); t && t->editor) t->editor->Focus();
+        co_await ShowFindReplaceDialog(true);
     }
 
     void MainWindow::OnFindNextClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
     {
-        FindMatch(true, false);
+        if (m_findState.findText.empty())
+        {
+            ShowFindReplaceDialog(false);
+            return;
+        }
+        std::wstring st;
+        FindMatch(!m_findState.reverseDirection, &st);
+        StatusText().Text(st);
     }
 
     void MainWindow::OnFindPrevClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
     {
-        FindMatch(false, false);
-    }
-
-    void MainWindow::OnReplaceOneClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
-    {
-        ReplaceCurrent();
-    }
-
-    void MainWindow::OnReplaceAllClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
-    {
-        ReplaceAll();
-    }
-
-    void MainWindow::OnFindBoxKeyDown(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const &e)
-    {
-        if (e.Key() == winrt::Windows::System::VirtualKey::Enter)
+        if (m_findState.findText.empty())
         {
-            FindMatch(true, false);
-            e.Handled(true);
+            ShowFindReplaceDialog(false);
+            return;
         }
-        else if (e.Key() == winrt::Windows::System::VirtualKey::Escape)
-        {
-            OnCloseFindClick(nullptr, nullptr);
-            e.Handled(true);
-        }
+        std::wstring st;
+        FindMatch(m_findState.reverseDirection, &st);
+        StatusText().Text(st);
     }
 
-    void MainWindow::OnReplaceBoxKeyDown(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const &e)
+    void MainWindow::OnToggleOutputDockClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
     {
-        if (e.Key() == winrt::Windows::System::VirtualKey::Enter)
-        {
-            ReplaceCurrent();
-            e.Handled(true);
-        }
-        else if (e.Key() == winrt::Windows::System::VirtualKey::Escape)
-        {
-            OnCloseFindClick(nullptr, nullptr);
-            e.Handled(true);
-        }
+        ApplyOutputDockLayout(DockRightMenuItem().IsChecked());
+        ::T27::SaveSettings(m_settings);
     }
 
-    void MainWindow::OnFindTextChanged(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::Controls::TextChangedEventArgs const &)
+    void MainWindow::OnToggleOutputDockButtonClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
     {
-        FindMatch(true, true);
+        ApplyOutputDockLayout(!m_settings.outputDockRight);
+        ::T27::SaveSettings(m_settings);
     }
 
     void MainWindow::ApplyWordWrapSetting(bool enabled)
@@ -1760,7 +2200,7 @@ int main()
         ::T27::FindInFilesAsync(
             folder,
             query,
-            MatchCaseToggle().IsChecked().GetBoolean(),
+            m_findState.matchCase,
             m_bottomTaskCancel,
             [this](::T27::SearchHit hit)
             {
@@ -1884,9 +2324,10 @@ int main()
                 writeLog("PASS: SetText + 64-bit length check");
             }
 
-            // 2. Find & Replace All test
-            FindBox().Text(L"alpha");
-            ReplaceBox().Text(L"OMEGA");
+            // 2. Find & Replace All + Transform backslash expressions test
+            m_findState = {};
+            m_findState.findText = "alpha";
+            m_findState.replaceText = "OMEGA";
             ReplaceAll();
             const std::string after = sci.GetText(sci.Length());
             if (after == "OMEGA beta OMEGA gamma\n")
@@ -1896,6 +2337,21 @@ int main()
             else
             {
                 writeLog("FAIL: Replace All produced unexpected text: " + after);
+                ok = false;
+            }
+
+            m_findState.findText = "\\n";
+            m_findState.replaceText = "\\tEND\\n";
+            m_findState.transformBackslash = true;
+            ReplaceAll();
+            const std::string afterSlash = sci.GetText(sci.Length());
+            if (afterSlash == "OMEGA beta OMEGA gamma\tEND\n")
+            {
+                writeLog("PASS: Transform backslash expressions");
+            }
+            else
+            {
+                writeLog("FAIL: Transform backslash produced unexpected text: " + afterSlash);
                 ok = false;
             }
         }

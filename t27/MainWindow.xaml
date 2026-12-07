@@ -12,9 +12,7 @@
     <Grid x:Name="RootGrid" AllowDrop="True" DragOver="OnRootDragOver" Drop="OnRootDrop">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
@@ -45,6 +43,9 @@
                             <MenuFlyoutItem Text="Open..." Click="OnOpenClick" KeyboardAcceleratorTextOverride="Ctrl+O">
                                 <MenuFlyoutItem.Icon><SymbolIcon Symbol="OpenFile" /></MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
+                            <MenuFlyoutSubItem x:Name="BurgerRecentMenu" Text="Recent Files">
+                                <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE823;" /></MenuFlyoutSubItem.Icon>
+                            </MenuFlyoutSubItem>
                             <MenuFlyoutItem Text="Save" Click="OnSaveClick" KeyboardAcceleratorTextOverride="Ctrl+S">
                                 <MenuFlyoutItem.Icon><SymbolIcon Symbol="Save" /></MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
@@ -117,6 +118,9 @@
                             <KeyboardAccelerator Modifiers="Control" Key="O" />
                         </MenuFlyoutItem.KeyboardAccelerators>
                     </MenuFlyoutItem>
+                    <MenuFlyoutSubItem x:Name="RecentFilesMenu" Text="Recent Files">
+                        <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE823;" /></MenuFlyoutSubItem.Icon>
+                    </MenuFlyoutSubItem>
                     <MenuFlyoutItem Text="Save" Click="OnSaveClick">
                         <MenuFlyoutItem.Icon><SymbolIcon Symbol="Save" /></MenuFlyoutItem.Icon>
                         <MenuFlyoutItem.KeyboardAccelerators>
@@ -204,6 +208,7 @@
 
                 <MenuBarItem Title="View" AccessKey="V">
                     <ToggleMenuFlyoutItem x:Name="WordWrapMenuItem" Text="Word Wrap" Click="OnToggleWordWrapClick" />
+                    <ToggleMenuFlyoutItem x:Name="DockRightMenuItem" Text="Dock Output Pane on Right" Click="OnToggleOutputDockClick" />
                     <MenuFlyoutSeparator />
                     <MenuFlyoutItem Text="Zoom In" Click="OnZoomInClick">
                         <MenuFlyoutItem.Icon><SymbolIcon Symbol="ZoomIn" /></MenuFlyoutItem.Icon>
@@ -311,114 +316,126 @@
             <Border Grid.Column="4" x:Name="CaptionInset" Width="138" />
         </Grid>
 
-        <!-- Row 1: Inline Find / Replace Bar -->
-        <Border
-            x:Name="FindBar"
-            Grid.Row="1"
-            Visibility="Collapsed"
-            Padding="10,6"
-            BorderThickness="0,1,0,1">
-            <StackPanel Orientation="Vertical" Spacing="6">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBox
-                        x:Name="FindBox"
-                        Width="260"
-                        PlaceholderText="Find..."
-                        KeyDown="OnFindBoxKeyDown"
-                        TextChanged="OnFindTextChanged" />
-                    <ToggleButton x:Name="MatchCaseToggle" Content="Aa" ToolTipService.ToolTip="Match Case" />
-                    <ToggleButton x:Name="WholeWordToggle" Content="W" ToolTipService.ToolTip="Whole Word" />
-                    <ToggleButton x:Name="RegexToggle" Content=".*" ToolTipService.ToolTip="Regular Expression" />
-                    <Button Content="Prev" Click="OnFindPrevClick" />
-                    <Button Content="Next" Click="OnFindNextClick" />
-                    <TextBlock
-                        x:Name="FindStatusText"
-                        VerticalAlignment="Center"
-                        Margin="6,0,0,0"
+        <!-- Row 1: Workspace (EditorTabs + Dockable Bottom/Right Tool Panel) -->
+        <Grid x:Name="WorkspaceGrid" Grid.Row="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Multi-Document TabView -->
+            <TabView
+                x:Name="EditorTabs"
+                Grid.Row="0"
+                Grid.Column="0"
+                Grid.ColumnSpan="2"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch"
+                TabWidthMode="SizeToContent"
+                IsAddTabButtonVisible="True"
+                AddTabButtonClick="OnAddTabButtonClick"
+                TabCloseRequested="OnTabCloseRequested"
+                SelectionChanged="OnTabSelectionChanged" />
+
+            <!-- Collapsible Tool Panel (Find in Files / Output), dockable Bottom or Right -->
+            <Border
+                x:Name="BottomPanel"
+                Grid.Row="1"
+                Grid.Column="0"
+                Grid.ColumnSpan="2"
+                Visibility="Collapsed"
+                Height="230"
+                BorderThickness="0,1,0,0"
+                Padding="10,6">
+                <Grid RowSpacing="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Header row: mode tabs + dock toggle + close -->
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
+                            <Button x:Name="PanelFindTabBtn" Click="OnShowFindInFilesClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE773;" FontSize="13" />
+                                    <TextBlock Text="Find in Files" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="PanelOutputTabBtn" Click="OnShowOutputClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE756;" FontSize="13" />
+                                    <TextBlock Text="Output" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                            <Button x:Name="DockToggleButton" Click="OnToggleOutputDockButtonClick" ToolTipService.ToolTip="Switch panel dock (Bottom / Right)">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon x:Name="DockToggleIcon" Glyph="&#xE90D;" FontSize="13" />
+                                    <TextBlock x:Name="DockToggleLabel" Text="Dock Right" FontSize="12" />
+                                </StackPanel>
+                            </Button>
+                            <Button Click="OnCloseBottomPanelClick" ToolTipService.ToolTip="Close panel">
+                                <FontIcon Glyph="&#xE711;" FontSize="12" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Controls row (Find in Files or Output command) -->
+                    <Grid Grid.Row="1">
+                        <StackPanel x:Name="FindInFilesControls" Orientation="Horizontal" Spacing="6">
+                            <TextBox x:Name="FifQueryBox" Width="170" PlaceholderText="Search text..." />
+                            <TextBox x:Name="FifFolderBox" Width="200" PlaceholderText="Folder path..." />
+                            <Button Click="OnRunFindInFilesClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE721;" FontSize="13" />
+                                    <TextBlock Text="Search" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock x:Name="FifStatusText" VerticalAlignment="Center" FontSize="12" Margin="4,0,0,0" />
+                        </StackPanel>
+
+                        <StackPanel x:Name="OutputControls" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
+                            <TextBox x:Name="CommandBox" Width="280" PlaceholderText="Command (e.g. just build)..." />
+                            <Button Click="OnRunCommandClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE768;" FontSize="13" />
+                                    <TextBlock Text="Run" />
+                                </StackPanel>
+                            </Button>
+                            <TextBlock x:Name="OutputStatusText" VerticalAlignment="Center" FontSize="12" Margin="4,0,0,0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Results / Output List -->
+                    <ListView
+                        x:Name="BottomResultsList"
+                        Grid.Row="2"
+                        IsItemClickEnabled="True"
+                        ItemClick="OnBottomResultItemClick"
+                        FontFamily="Cascadia Mono"
                         FontSize="12" />
-                    <Button Content="Close" Click="OnCloseFindClick" Margin="8,0,0,0" />
-                </StackPanel>
-
-                <StackPanel x:Name="ReplaceRow" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
-                    <TextBox
-                        x:Name="ReplaceBox"
-                        Width="260"
-                        PlaceholderText="Replace with..."
-                        KeyDown="OnReplaceBoxKeyDown" />
-                    <Button Content="Replace" Click="OnReplaceOneClick" />
-                    <Button Content="Replace All" Click="OnReplaceAllClick" />
-                </StackPanel>
-            </StackPanel>
-        </Border>
-
-        <!-- Row 2: Multi-Document TabView -->
-        <TabView
-            x:Name="EditorTabs"
-            Grid.Row="2"
-            HorizontalAlignment="Stretch"
-            VerticalAlignment="Stretch"
-            TabWidthMode="SizeToContent"
-            IsAddTabButtonVisible="True"
-            AddTabButtonClick="OnAddTabButtonClick"
-            TabCloseRequested="OnTabCloseRequested"
-            SelectionChanged="OnTabSelectionChanged" />
-
-        <!-- Row 3: Collapsible Bottom Panel (Find in Files / Output) -->
-        <Border
-            x:Name="BottomPanel"
-            Grid.Row="3"
-            Visibility="Collapsed"
-            Height="220"
-            BorderThickness="0,1,0,0"
-            Padding="10,6">
-            <Grid RowSpacing="6">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
-                <Grid Grid.Row="0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
-                        <Button x:Name="PanelFindTabBtn" Content="Find in Files" Click="OnShowFindInFilesClick" />
-                        <Button x:Name="PanelOutputTabBtn" Content="Output" Click="OnShowOutputClick" />
-                    </StackPanel>
-
-                    <StackPanel x:Name="FindInFilesControls" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0">
-                        <TextBox x:Name="FifQueryBox" Width="200" PlaceholderText="Search text..." />
-                        <TextBox x:Name="FifFolderBox" Width="260" PlaceholderText="Folder path..." />
-                        <Button Content="Search" Click="OnRunFindInFilesClick" />
-                        <TextBlock x:Name="FifStatusText" VerticalAlignment="Center" FontSize="12" Margin="6,0,0,0" />
-                    </StackPanel>
-
-                    <StackPanel x:Name="OutputControls" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0" Visibility="Collapsed">
-                        <TextBox x:Name="CommandBox" Width="380" PlaceholderText="Command (e.g. just build)..." />
-                        <Button Content="Run" Click="OnRunCommandClick" />
-                        <TextBlock x:Name="OutputStatusText" VerticalAlignment="Center" FontSize="12" Margin="6,0,0,0" />
-                    </StackPanel>
-
-                    <Button Grid.Column="2" Content="Close" Click="OnCloseBottomPanelClick" />
                 </Grid>
+            </Border>
+        </Grid>
 
-                <ListView
-                    x:Name="BottomResultsList"
-                    Grid.Row="1"
-                    IsItemClickEnabled="True"
-                    ItemClick="OnBottomResultItemClick"
-                    FontFamily="Cascadia Mono"
-                    FontSize="12" />
-            </Grid>
-        </Border>
-
-        <!-- Row 4: StatusBar -->
+        <!-- Row 2: StatusBar -->
         <Grid
             x:Name="StatusBarGrid"
-            Grid.Row="4"
+            Grid.Row="2"
             Padding="12,4"
             BorderThickness="0,1,0,0">
             <Grid.ColumnDefinitions>

@@ -35,19 +35,15 @@ namespace winrt::T27::implementation
         void OnPasteClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnSelectAllClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
 
-        void OnShowFindClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
-        void OnShowReplaceClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
-        void OnCloseFindClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        winrt::Windows::Foundation::IAsyncAction OnShowFindClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        winrt::Windows::Foundation::IAsyncAction OnShowReplaceClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnFindNextClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnFindPrevClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
-        void OnReplaceOneClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
-        void OnReplaceAllClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
-        void OnFindBoxKeyDown(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const &);
-        void OnReplaceBoxKeyDown(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const &);
-        void OnFindTextChanged(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::Controls::TextChangedEventArgs const &);
 
         void OnToggleWordWrapClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnToggleWordWrapToolbarClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnToggleOutputDockClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnToggleOutputDockButtonClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnZoomInClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnZoomOutClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnZoomResetClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
@@ -78,17 +74,36 @@ namespace winrt::T27::implementation
         std::shared_ptr<::T27::DocumentTab> ActiveTab() noexcept;
 
         void PopulateThemeMenu();
+        void PopulateRecentFilesMenus();
+        void AddToRecentFiles(const std::wstring &filePath);
         void ApplyThemeToChromeAndTabs(const ::T27::Base16Palette &theme);
         void UpdateTitleBarRegions();
         void ApplyWordWrapSetting(bool enabled);
+        void ApplyOutputDockLayout(bool dockRight);
         void ConfigureTabEditor(const std::shared_ptr<::T27::DocumentTab> &tab);
         void UpdateTabHeader(const std::shared_ptr<::T27::DocumentTab> &tab);
         void UpdateStatusBar();
 
-        bool FindMatch(bool forward, bool incremental);
-        void ReplaceCurrent();
-        void ReplaceAll();
-        Scintilla::FindOption CurrentFindFlags() noexcept;
+        struct FindState
+        {
+            std::string findText;
+            std::string replaceText;
+            bool matchCase = false;
+            bool wholeWord = false;
+            bool useRegex = false;
+            bool transformBackslash = false;
+            bool wrapAround = true;
+            bool inSelection = false;
+            bool reverseDirection = false;
+        };
+
+        winrt::Windows::Foundation::IAsyncAction ShowFindReplaceDialog(bool focusReplace);
+        std::string EffectivePattern(const std::string &raw) const;
+        Scintilla::FindOption BuildFindFlags() const noexcept;
+        bool FindMatch(bool forward, std::wstring *statusOut = nullptr);
+        bool ReplaceCurrent(std::wstring *statusOut = nullptr);
+        int ReplaceAll(std::wstring *statusOut = nullptr);
+        int MarkAllMatches(std::wstring *statusOut = nullptr);
 
         HWND GetWindowHwnd() noexcept;
         std::wstring ShowOpenFileDialog();
@@ -114,6 +129,7 @@ namespace winrt::T27::implementation
         };
         std::vector<BottomEntry> m_bottomEntries;
         std::shared_ptr<std::atomic<bool>> m_bottomTaskCancel;
+        FindState m_findState;
     };
 }
 
