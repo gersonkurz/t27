@@ -211,6 +211,8 @@ namespace ScintillaWinUI
         m_host = std::make_unique<Scintilla::Internal::ScintillaWinUIHost>(
             static_cast<Scintilla::Internal::IWinUIControlCallbacks *>(this));
 
+        InitializeImeContext();
+
         std::weak_ptr<ScintillaControl> weak = shared_from_this();
 
         // Size & DPI events
@@ -350,10 +352,28 @@ namespace ScintillaWinUI
             {
                 return;
             }
-            const char32_t ch = static_cast<char32_t>(e.Character());
-            if (ch >= 0x20 && ch != 0x7F)
+            const uint16_t unit = static_cast<uint16_t>(e.Character());
+            if (unit >= 0xD800 && unit <= 0xDBFF)
             {
-                self->m_host->OnCharacterReceived(ch);
+                // High surrogate (e.g., Win+. emoji picker): wait for low surrogate
+                self->m_pendingHighSurrogate = unit;
+                e.Handled(true);
+                return;
+            }
+            char32_t cp = unit;
+            if (unit >= 0xDC00 && unit <= 0xDFFF && self->m_pendingHighSurrogate != 0)
+            {
+                cp = 0x10000u + ((static_cast<char32_t>(self->m_pendingHighSurrogate - 0xD800u)) << 10) +
+                     static_cast<char32_t>(unit - 0xDC00u);
+                self->m_pendingHighSurrogate = 0;
+            }
+            else
+            {
+                self->m_pendingHighSurrogate = 0;
+            }
+            if (cp >= 0x20 && cp != 0x7F)
+            {
+                self->m_host->OnCharacterReceived(cp);
                 e.Handled(true);
             }
         });
@@ -363,6 +383,10 @@ namespace ScintillaWinUI
             if (auto self = weak.lock(); self && self->m_host)
             {
                 self->m_host->OnFocusChanged(true);
+                if (self->m_editContext)
+                {
+                    try { self->m_editContext.NotifyFocusEnter(); } catch (...) {}
+                }
             }
         });
 
@@ -370,7 +394,12 @@ namespace ScintillaWinUI
         {
             if (auto self = weak.lock(); self && self->m_host)
             {
+                self->m_pendingHighSurrogate = 0;
                 self->m_host->OnFocusChanged(false);
+                if (self->m_editContext)
+                {
+                    try { self->m_editContext.NotifyFocusLeave(); } catch (...) {}
+                }
             }
         });
 
@@ -400,6 +429,7 @@ namespace ScintillaWinUI
         }
         m_isShutdown = true;
         m_idleActive = false;
+        m_editContext = nullptr;
         for (auto &t : m_timers)
         {
             if (t)
@@ -444,6 +474,49 @@ namespace ScintillaWinUI
         if (m_focusHost)
         {
             m_focusHost.Focus(FocusState::Programmatic);
+        }
+    }
+
+    void ScintillaControl::InitializeImeContext() noexcept
+    {
+        try
+        {
+            auto manager = winrt::Windows::UI::Text::Core::CoreTextServicesManager::GetForCurrentView();
+            if (!manager)
+            {
+                return;
+            }
+            m_editContext = manager.CreateEditContext();
+            if (!m_editContext)
+            {
+                return;
+            }
+            m_editContext.InputPaneDisplayPolicy(winrt::Windows::UI::Text::Core::CoreTextInputPaneDisplayPolicy::Automatic);
+            m_editContext.InputScope(winrt::Windows::UI::Text::Core::CoreTextInputScope::Text);
+
+            std::weak_ptr<ScintillaControl> weak = weak_from_this();
+            m_editContext.TextUpdating([weak](
+                winrt::Windows::UI::Text::Core::CoreTextEditContext const &,
+                winrt::Windows::UI::Text::Core::CoreTextTextUpdatingEventArgs const &args)
+            {
+                auto self = weak.lock();
+                if (!self || self->m_isShutdown || !self->m_host)
+                {
+                    return;
+                }
+                const std::string utf8 = winrt::to_string(args.Text());
+                if (!utf8.empty())
+                {
+                    self->m_host->Call().ReplaceSel(utf8.c_str());
+                }
+                args.Result(winrt::Windows::UI::Text::Core::CoreTextTextUpdatingResult::Succeeded);
+            });
+        }
+        catch (...)
+        {
+            // CoreTextServicesManager::GetForCurrentView() may not be available in unpackaged Win32/WinUI3 windows;
+            // CharacterReceived + surrogate-pair handling remains active as fallback.
+            m_editContext = nullptr;
         }
     }
 

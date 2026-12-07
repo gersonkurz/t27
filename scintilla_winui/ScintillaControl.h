@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 
+#include <winrt/Windows.UI.Text.Core.h>
 #include <winrt/Microsoft.UI.Dispatching.h>
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
@@ -60,6 +61,7 @@ namespace ScintillaWinUI
         void ScheduleIdleStep();
         void UpdateSizeAndScale();
         void ShowContextMenu(float x, float y);
+        void InitializeImeContext() noexcept;
         Scintilla::KeyMod CurrentModifiers() const noexcept;
 
         winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher{ nullptr };
@@ -77,6 +79,8 @@ namespace ScintillaWinUI
             nullptr, nullptr, nullptr, nullptr, nullptr
         };
 
+        winrt::Windows::UI::Text::Core::CoreTextEditContext m_editContext{ nullptr };
+        uint16_t m_pendingHighSurrogate = 0;
         winrt::Microsoft::UI::Xaml::Input::Pointer m_capturedPointer{ nullptr };
         bool m_hasPointerCapture = false;
         bool m_paintScheduled = false;
