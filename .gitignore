@@ -1,68 +1,53 @@
-# Prerequisites
-*.d
+# Build outputs and intermediates
+bin/
+temp/
+dist/
 
-# Compiled Object files
-*.slo
-*.lo
-*.o
+# Visual Studio & MSBuild
+.vs/
+*.user
+*.suo
+*.sln.docstates
+*.opensdf
+*.sdf
+*.VC.db
+*.VC.opendb
+x64/
+ARM64/
+Win32/
+Debug/
+Release/
+obj/
+Generated Files/
+packages/
+
+# Compiled binaries and debug symbols
 *.obj
-
-# Precompiled Headers
-*.gch
+*.o
 *.pch
-
-# Linker files
-*.ilk
-
-# Debugger Files
 *.pdb
-
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-*.so.*
-
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
+*.ilk
+*.idb
+*.ipdb
+*.iobj
+*.exp
 *.lib
-
-# Executables
+*.dll
 *.exe
-*.out
-*.app
+*.msi
+*.winmd
+*.pri
+*.xbf
 
-# Build directories
-[Bb]uild/
-[Bb]uild-*/
-cmake-build-*/
+# NuGet / project assets
+project.assets.json
+project.nuget.cache
+*.nuget.props
+*.nuget.targets
 
-# CMake generated files
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-Makefile
-install_manifest.txt
-compile_commands.json
-
-# Temporary files
+# Temporary / editor files
 *.tmp
 *.log
 *.bak
 *.swp
-
-# vcpkg
-vcpkg_installed/
-
-# debug information files
-*.dwo
-
-# test output & cache
-Testing/
 .cache/
