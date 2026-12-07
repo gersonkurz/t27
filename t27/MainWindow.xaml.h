@@ -1,8 +1,13 @@
 #pragma once
 
 #include <memory>
+#include <string>
+#include <vector>
+
 #include "MainWindow.g.h"
-#include "ScintillaControl.h"
+#include "DocumentTab.h"
+#include "Settings.h"
+#include "Theme.h"
 
 namespace winrt::T27::implementation
 {
@@ -10,11 +15,72 @@ namespace winrt::T27::implementation
     {
         MainWindow();
 
-    private:
-        void ConfigureEditor();
-        void UpdateCaretStatus();
+        // Command-line startup helpers
+        void OpenStartupFiles(const std::vector<std::wstring> &paths);
+        void RunSelfTest(const std::wstring &logPath);
 
-        std::shared_ptr<ScintillaWinUI::ScintillaControl> m_editor;
+        // Menu & UI event handlers
+        void OnNewTabClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnOpenClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnSaveClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnSaveAsClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnCloseTabClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnExitClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+
+        void OnUndoClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnRedoClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnCutClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnCopyClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnPasteClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnSelectAllClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+
+        void OnShowFindClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnShowReplaceClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnCloseFindClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnFindNextClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnFindPrevClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnReplaceOneClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnReplaceAllClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnFindBoxKeyDown(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const &);
+        void OnReplaceBoxKeyDown(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::Input::KeyRoutedEventArgs const &);
+        void OnFindTextChanged(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::Controls::TextChangedEventArgs const &);
+
+        void OnToggleWordWrapClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnZoomInClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnZoomOutClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnZoomResetClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+
+        void OnAddTabButtonClick(winrt::Microsoft::UI::Xaml::Controls::TabView const &, winrt::Windows::Foundation::IInspectable const &);
+        void OnTabCloseRequested(winrt::Microsoft::UI::Xaml::Controls::TabView const &, winrt::Microsoft::UI::Xaml::Controls::TabViewTabCloseRequestedEventArgs const &);
+        void OnTabSelectionChanged(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const &);
+
+    private:
+        std::shared_ptr<::T27::DocumentTab> CreateNewTab(const std::wstring &title, const std::string &lexerName, bool selectTab = true);
+        void OpenFileInTab(const std::wstring &filePath, std::function<void(bool, double)> onFinished = nullptr);
+        bool SaveTab(const std::shared_ptr<::T27::DocumentTab> &tab, bool promptForPath);
+        void CloseTab(const std::shared_ptr<::T27::DocumentTab> &tab);
+        std::shared_ptr<::T27::DocumentTab> ActiveTab() noexcept;
+
+        void PopulateThemeMenu();
+        void ApplyThemeToChromeAndTabs(const ::T27::Base16Palette &theme);
+        void ConfigureTabEditor(const std::shared_ptr<::T27::DocumentTab> &tab);
+        void UpdateTabHeader(const std::shared_ptr<::T27::DocumentTab> &tab);
+        void UpdateStatusBar();
+
+        bool FindMatch(bool forward, bool incremental);
+        void ReplaceCurrent();
+        void ReplaceAll();
+        Scintilla::FindOption CurrentFindFlags() noexcept;
+
+        HWND GetWindowHwnd() noexcept;
+        std::wstring ShowOpenFileDialog();
+        std::wstring ShowSaveFileDialog(const std::wstring &defaultName);
+
+        ::T27::AppSettings m_settings;
+        const ::T27::Base16Palette *m_theme = nullptr;
+        std::vector<std::shared_ptr<::T27::DocumentTab>> m_tabs;
+        int m_untitledCounter = 1;
+        winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher{ nullptr };
     };
 }
 

@@ -78,7 +78,7 @@
       <SubSystem>Windows</SubSystem>
       <EnableUAC>true</EnableUAC>
       <UACExecutionLevel>AsInvoker</UACExecutionLevel>
-      <AdditionalDependencies>d2d1.lib;d3d11.lib;dxgi.lib;dwrite.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>d2d1.lib;d3d11.lib;dxgi.lib;dwrite.lib;shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
 
@@ -111,6 +111,11 @@
     <ClInclude Include="MainWindow.xaml.h">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </ClInclude>
+    <ClInclude Include="DocumentTab.h" />
+    <ClInclude Include="FileLoader.h" />
+    <ClInclude Include="LexerRegistry.h" />
+    <ClInclude Include="Settings.h" />
+    <ClInclude Include="Theme.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -132,6 +137,10 @@
     <ClCompile Include="MainWindow.xaml.cpp">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="FileLoader.cpp" />
+    <ClCompile Include="LexerRegistry.cpp" />
+    <ClCompile Include="Settings.cpp" />
+    <ClCompile Include="Theme.cpp" />
     <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
   </ItemGroup>
 

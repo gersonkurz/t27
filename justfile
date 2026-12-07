@@ -36,6 +36,11 @@ build-release:
 run configuration="Debug" target_platform=platform: (build configuration target_platform)
     start "" "bin\{{target_platform}}\{{configuration}}\T27.exe"
 
+# Build and run the automated GUI self-test (including 100 MB async ILoader benchmark).
+selftest configuration="Release" target_platform=platform: (build configuration target_platform)
+    start /wait "" "bin\{{target_platform}}\{{configuration}}\T27.exe" --selftest --selftest-log "temp\selftest.log"
+    type "temp\selftest.log"
+
 # Clean generated build output.
 clean:
     if exist bin rmdir /s /q bin

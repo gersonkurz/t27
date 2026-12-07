@@ -9,43 +9,188 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid>
+    <Grid x:Name="RootGrid">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border
-            x:Name="EditorHost"
-            Grid.Row="0"
-            Background="#1D1F21" />
+        <!-- Row 0: Compact MenuBar -->
+        <MenuBar x:Name="TopMenuBar" Grid.Row="0">
+            <MenuBarItem Title="File">
+                <MenuFlyoutItem Text="New Tab" Click="OnNewTabClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control" Key="N" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem Text="Open..." Click="OnOpenClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control" Key="O" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem Text="Save" Click="OnSaveClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control" Key="S" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem Text="Save As..." Click="OnSaveAsClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control,Shift" Key="S" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem Text="Close Tab" Click="OnCloseTabClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control" Key="W" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem Text="Exit" Click="OnExitClick" />
+            </MenuBarItem>
 
-        <Grid
+            <MenuBarItem Title="Edit">
+                <MenuFlyoutItem Text="Undo" Click="OnUndoClick" />
+                <MenuFlyoutItem Text="Redo" Click="OnRedoClick" />
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem Text="Cut" Click="OnCutClick" />
+                <MenuFlyoutItem Text="Copy" Click="OnCopyClick" />
+                <MenuFlyoutItem Text="Paste" Click="OnPasteClick" />
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem Text="Select All" Click="OnSelectAllClick" />
+            </MenuBarItem>
+
+            <MenuBarItem Title="Search">
+                <MenuFlyoutItem Text="Find..." Click="OnShowFindClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control" Key="F" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem Text="Replace..." Click="OnShowReplaceClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control" Key="H" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem Text="Find Next" Click="OnFindNextClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="F3" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutItem Text="Find Previous" Click="OnFindPrevClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Shift" Key="F3" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+            </MenuBarItem>
+
+            <MenuBarItem Title="View">
+                <ToggleMenuFlyoutItem x:Name="WordWrapMenuItem" Text="Word Wrap" Click="OnToggleWordWrapClick" />
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem Text="Zoom In" Click="OnZoomInClick" />
+                <MenuFlyoutItem Text="Zoom Out" Click="OnZoomOutClick" />
+                <MenuFlyoutItem Text="Reset Zoom" Click="OnZoomResetClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control" Key="Number0" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
+                <MenuFlyoutSeparator />
+                <MenuFlyoutSubItem x:Name="ThemeMenu" Text="Theme" />
+            </MenuBarItem>
+        </MenuBar>
+
+        <!-- Row 1: Inline Find / Replace Bar -->
+        <Border
+            x:Name="FindBar"
             Grid.Row="1"
+            Visibility="Collapsed"
+            Padding="10,6"
+            BorderThickness="0,1,0,1">
+            <StackPanel Orientation="Vertical" Spacing="6">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBox
+                        x:Name="FindBox"
+                        Width="260"
+                        PlaceholderText="Find..."
+                        KeyDown="OnFindBoxKeyDown"
+                        TextChanged="OnFindTextChanged" />
+                    <ToggleButton x:Name="MatchCaseToggle" Content="Aa" ToolTipService.ToolTip="Match Case" />
+                    <ToggleButton x:Name="WholeWordToggle" Content="W" ToolTipService.ToolTip="Whole Word" />
+                    <ToggleButton x:Name="RegexToggle" Content=".*" ToolTipService.ToolTip="Regular Expression" />
+                    <Button Content="Prev" Click="OnFindPrevClick" />
+                    <Button Content="Next" Click="OnFindNextClick" />
+                    <TextBlock
+                        x:Name="FindStatusText"
+                        VerticalAlignment="Center"
+                        Margin="6,0,0,0"
+                        FontSize="12" />
+                    <Button Content="Close" Click="OnCloseFindClick" Margin="8,0,0,0" />
+                </StackPanel>
+
+                <StackPanel x:Name="ReplaceRow" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
+                    <TextBox
+                        x:Name="ReplaceBox"
+                        Width="260"
+                        PlaceholderText="Replace with..."
+                        KeyDown="OnReplaceBoxKeyDown" />
+                    <Button Content="Replace" Click="OnReplaceOneClick" />
+                    <Button Content="Replace All" Click="OnReplaceAllClick" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Row 2: Multi-Document TabView -->
+        <TabView
+            x:Name="EditorTabs"
+            Grid.Row="2"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"
+            TabWidthMode="SizeToContent"
+            IsAddTabButtonVisible="True"
+            AddTabButtonClick="OnAddTabButtonClick"
+            TabCloseRequested="OnTabCloseRequested"
+            SelectionChanged="OnTabSelectionChanged" />
+
+        <!-- Row 3: StatusBar -->
+        <Grid
+            x:Name="StatusBarGrid"
+            Grid.Row="3"
             Padding="12,4"
-            Background="#282A2E"
-            BorderBrush="#373B41"
             BorderThickness="0,1,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <TextBlock
-                x:Name="StatusText"
-                Grid.Column="0"
-                FontFamily="Cascadia Mono"
-                FontSize="12"
-                Foreground="#C5C8C6"
-                VerticalAlignment="Center" />
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <TextBlock
+                    x:Name="StatusText"
+                    FontFamily="Cascadia Mono"
+                    FontSize="12"
+                    VerticalAlignment="Center" />
+                <Border
+                    x:Name="LargeFileBadge"
+                    Visibility="Collapsed"
+                    CornerRadius="3"
+                    Padding="6,1"
+                    Background="#DE935F">
+                    <TextBlock
+                        Text="LARGE FILE"
+                        FontFamily="Cascadia Mono"
+                        FontSize="11"
+                        FontWeight="SemiBold"
+                        Foreground="#1D1F21" />
+                </Border>
+            </StackPanel>
 
-            <TextBlock
-                x:Name="CaretText"
-                Grid.Column="1"
-                FontFamily="Cascadia Mono"
-                FontSize="12"
-                Foreground="#969896"
-                VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                <TextBlock x:Name="FileSizeText" FontFamily="Cascadia Mono" FontSize="12" />
+                <TextBlock x:Name="EncodingText" FontFamily="Cascadia Mono" FontSize="12" />
+                <TextBlock x:Name="EolText" FontFamily="Cascadia Mono" FontSize="12" />
+                <TextBlock x:Name="LexerText" FontFamily="Cascadia Mono" FontSize="12" />
+                <TextBlock x:Name="CaretText" FontFamily="Cascadia Mono" FontSize="12" />
+            </StackPanel>
         </Grid>
     </Grid>
 </Window>
