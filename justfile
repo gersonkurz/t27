@@ -15,6 +15,27 @@ platform := if _arch == "ARM64" { "ARM64" } else { "x64" }
 default:
     @just --list
 
+# Restore NuGet packages for the solution.
+restore: _require-devshell
+    msbuild {{solution}} /t:Restore /nologo /v:minimal
+
+# Build configuration (default: Debug) for target platform (default: native).
+build configuration="Debug" target_platform=platform:
+    @just _msbuild {{configuration}} {{target_platform}} Build
+
+# Rebuild configuration (default: Debug) for target platform (default: native).
+rebuild configuration="Debug" target_platform=platform:
+    @just _msbuild {{configuration}} {{target_platform}} Rebuild
+
+# Build Release for both x64 and ARM64.
+build-release:
+    @just _msbuild Release x64 Build
+    @just _msbuild Release ARM64 Build
+
+# Build and launch T27.
+run configuration="Debug" target_platform=platform: (build configuration target_platform)
+    start "" "bin\{{target_platform}}\{{configuration}}\T27.exe"
+
 # Clean generated build output.
 clean:
     if exist bin rmdir /s /q bin
@@ -28,7 +49,7 @@ clean:
 _require-devshell:
     @if not "%VisualStudioVersion%"=="18.0" (echo. & echo ERROR: This needs a Visual Studio 2026 Developer shell. & echo Open "Developer Command Prompt for VS 2026" or "Developer PowerShell for VS 2026", then retry. & echo Expected VisualStudioVersion=18.0 but found "%VisualStudioVersion%". & exit /b 1)
 
-# Run MSBuild for one configuration/platform (enabled once t27.slnx exists).
+# Run MSBuild for one configuration/platform.
 [private]
 _msbuild configuration platform target="Build": _require-devshell
     msbuild {{solution}} /t:{{target}} /p:Configuration={{configuration}} /p:Platform={{platform}} /m /nologo /v:minimal

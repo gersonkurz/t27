@@ -1,0 +1,12 @@
+<Solution>
+  <Configurations>
+    <Platform Name="ARM64" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="Lexilla.vcxproj" Id="6A8E4B52-9E41-4D2C-B3E7-1A4F8C2D9011" />
+  <Project Path="scintilla_winui/ScintillaWinUI.vcxproj" Id="7B9F5C63-AF52-4E3D-C4F8-2B5E9D3E0122" />
+  <Project Path="t27/T27.vcxproj" Id="8C0A6D74-B063-4F4E-D509-3C6F0E4F1233">
+    <BuildDependency Project="Lexilla.vcxproj" />
+    <BuildDependency Project="scintilla_winui/ScintillaWinUI.vcxproj" />
+  </Project>
+</Solution>

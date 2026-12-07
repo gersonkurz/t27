@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|ARM64">
+      <Configuration>Debug</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM64">
+      <Configuration>Release</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <ProjectGuid>{6A8E4B52-9E41-4D2C-B3E7-1A4F8C2D9011}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>Lexilla</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="$(SolutionDir)T27.props" />
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(UpstreamLexillaDir)include;$(UpstreamLexillaDir)lexlib;$(UpstreamScintillaDir)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>LEXILLA_NO_EXPORT;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="$(UpstreamLexillaDir)src\Lexilla.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexlib\Accessor.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexlib\CharacterCategory.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexlib\CharacterSet.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexlib\DefaultLexer.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexlib\InList.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexlib\LexAccessor.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexlib\LexerBase.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexlib\LexerModule.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexlib\LexerSimple.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexlib\OptionSet.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexlib\PropSetSimple.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexlib\StyleContext.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexlib\WordList.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexA68k.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexAbaqus.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexAda.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexAPDL.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexAsciidoc.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexAsm.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexAsn1.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexASY.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexAU3.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexAVE.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexAVS.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexBaan.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexBash.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexBasic.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexBatch.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexBibTeX.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexBullant.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexCaml.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexCIL.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexCLW.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexCmake.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexCOBOL.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexCoffeeScript.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexConf.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexCPP.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexCrontab.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexCsound.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexCSS.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexD.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexDart.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexDataflex.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexDiff.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexDMAP.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexDMIS.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexECL.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexEDIFACT.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexEiffel.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexErlang.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexErrorList.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexEScript.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexEscSeq.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexFlagship.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexForth.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexFortran.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexFSharp.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexGAP.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexGDScript.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexGui4Cli.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexHaskell.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexHex.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexHollywood.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexHTML.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexIndent.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexInno.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexJSON.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexJulia.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexKix.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexKVIrc.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexLaTeX.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexLisp.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexLout.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexLua.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexMagik.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexMake.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexMarkdown.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexMatlab.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexMaxima.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexMetapost.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexMMIXAL.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexModula.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexMPT.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexMSSQL.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexMySQL.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexNim.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexNimrod.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexNix.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexNsis.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexNull.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexOpal.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexOScript.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexPascal.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexPB.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexPerl.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexPLM.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexPO.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexPOV.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexPowerPro.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexPowerShell.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexProgress.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexProps.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexPS.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexPython.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexR.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexRaku.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexRebol.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexRegistry.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexRuby.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexRust.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexSAS.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexScriptol.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexSINEX.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexSmalltalk.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexSML.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexSorcus.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexSpecman.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexSpice.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexSQL.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexStata.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexSTTXT.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexTACL.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexTADS3.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexTAL.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexTCL.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexTCMD.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexTeX.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexTOML.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexTroff.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexTxt2tags.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexVB.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexVerilog.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexVHDL.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexVisualProlog.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexX12.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexYAML.cxx" />
+    <ClCompile Include="$(UpstreamLexillaDir)lexers\LexZig.cxx" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

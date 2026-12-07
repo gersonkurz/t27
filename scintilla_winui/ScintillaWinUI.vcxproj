@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|ARM64">
+      <Configuration>Debug</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|ARM64">
+      <Configuration>Release</Configuration>
+      <Platform>ARM64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <ProjectGuid>{7B9F5C63-AF52-4E3D-C4F8-2B5E9D3E0122}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>ScintillaWinUI</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <WholeProgramOptimization>false</WholeProgramOptimization>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="$(SolutionDir)T27.props" />
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(UpstreamScintillaDir)include;$(UpstreamScintillaDir)src;$(MSBuildThisFileDirectory);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>STATIC_BUILD;SCI_LEXER;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClInclude Include="ScintillaWinUI.h" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClCompile Include="ScintillaWinUI.cpp">
+      <LanguageStandard>stdcpplatest</LanguageStandard>
+    </ClCompile>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClCompile Include="$(UpstreamScintillaDir)call\ScintillaCall.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\AutoComplete.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\CallTip.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\CaseConvert.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\CaseFolder.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\CellBuffer.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\ChangeHistory.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\CharacterCategoryMap.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\CharacterType.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\CharClassify.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\ContractionState.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\DBCS.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\Decoration.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\Document.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\EditModel.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\Editor.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\EditView.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\Geometry.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\Indicator.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\KeyMap.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\LineMarker.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\MarginView.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\PerLine.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\PositionCache.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\RESearch.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\RunStyles.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\ScintillaBase.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\Selection.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\Style.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\UndoHistory.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\UniConversion.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\UniqueString.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\ViewStyle.cxx" />
+    <ClCompile Include="$(UpstreamScintillaDir)src\XPM.cxx" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
