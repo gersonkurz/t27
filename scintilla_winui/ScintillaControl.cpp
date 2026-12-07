@@ -184,7 +184,7 @@ namespace ScintillaWinUI
         m_vScroll.Maximum(0.0);
         m_vScroll.SmallChange(1.0);
         m_vScroll.LargeChange(10.0);
-        m_vScroll.Visibility(Visibility::Collapsed);
+        m_vScroll.IsEnabled(false);
         Grid::SetRow(m_vScroll, 0);
         Grid::SetColumn(m_vScroll, 1);
 
@@ -195,7 +195,7 @@ namespace ScintillaWinUI
         m_hScroll.Maximum(0.0);
         m_hScroll.SmallChange(16.0);
         m_hScroll.LargeChange(80.0);
-        m_hScroll.Visibility(Visibility::Collapsed);
+        m_hScroll.IsEnabled(false);
         Grid::SetRow(m_hScroll, 1);
         Grid::SetColumn(m_hScroll, 0);
 
@@ -580,7 +580,8 @@ namespace ScintillaWinUI
         if (m_renderer && m_renderer->Resize(w, h, sx, sy))
         {
             m_host->SetViewportSize(w, h);
-            RequestRepaint();
+            // Paint synchronously right after ResizeBuffers so DWM never composites a cleared backbuffer.
+            DoPaint();
         }
     }
 
@@ -663,13 +664,13 @@ namespace ScintillaWinUI
         m_vScroll.ViewportSize(state.verticalViewport);
         m_vScroll.LargeChange(std::max(1.0, state.verticalViewport - 1.0));
         m_vScroll.Value(state.verticalValue);
-        m_vScroll.Visibility(state.verticalVisible ? Visibility::Visible : Visibility::Collapsed);
+        m_vScroll.IsEnabled(state.verticalVisible);
 
         m_hScroll.Maximum(state.horizontalMax);
         m_hScroll.ViewportSize(state.horizontalViewport);
         m_hScroll.LargeChange(std::max(16.0, state.horizontalViewport));
         m_hScroll.Value(state.horizontalValue);
-        m_hScroll.Visibility(state.horizontalVisible ? Visibility::Visible : Visibility::Collapsed);
+        m_hScroll.IsEnabled(state.horizontalVisible);
 
         m_updatingScrollBars = false;
     }

@@ -300,21 +300,9 @@ namespace Scintilla::Internal
             return false;
         }
 
+        // Always present full frame on FLIP_SEQUENTIAL to prevent alternating backbuffer flicker.
         DXGI_PRESENT_PARAMETERS params{};
-        RECT dirtyPixelRect{};
-        if (!m_needsFullPresent && dirtyRectDips.has_value())
-        {
-            const auto &r = *dirtyRectDips;
-            dirtyPixelRect.left = std::clamp<LONG>(static_cast<LONG>(std::floor(r.left * m_scaleX)), 0, static_cast<LONG>(m_pixelWidth));
-            dirtyPixelRect.top = std::clamp<LONG>(static_cast<LONG>(std::floor(r.top * m_scaleY)), 0, static_cast<LONG>(m_pixelHeight));
-            dirtyPixelRect.right = std::clamp<LONG>(static_cast<LONG>(std::ceil(r.right * m_scaleX)), dirtyPixelRect.left, static_cast<LONG>(m_pixelWidth));
-            dirtyPixelRect.bottom = std::clamp<LONG>(static_cast<LONG>(std::ceil(r.bottom * m_scaleY)), dirtyPixelRect.top, static_cast<LONG>(m_pixelHeight));
-            if (dirtyPixelRect.right > dirtyPixelRect.left && dirtyPixelRect.bottom > dirtyPixelRect.top)
-            {
-                params.DirtyRectsCount = 1;
-                params.pDirtyRects = &dirtyPixelRect;
-            }
-        }
+        (void)dirtyRectDips;
 
         hr = m_swapChain->Present1(0, 0, &params);
         if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET)

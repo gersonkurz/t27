@@ -226,12 +226,15 @@ namespace Scintilla::Internal
             const bool ctrl = FlagSet(modifiers, Scintilla::KeyMod::Ctrl);
             if (ctrl && !horizontal)
             {
-                if (delta > 0)
+                m_wheelZoomAccum += delta;
+                while (m_wheelZoomAccum >= WHEEL_DELTA)
                 {
+                    m_wheelZoomAccum -= WHEEL_DELTA;
                     KeyCommand(Scintilla::Message::ZoomIn);
                 }
-                else
+                while (m_wheelZoomAccum <= -WHEEL_DELTA)
                 {
+                    m_wheelZoomAccum += WHEEL_DELTA;
                     KeyCommand(Scintilla::Message::ZoomOut);
                 }
                 return;
@@ -239,16 +242,35 @@ namespace Scintilla::Internal
 
             if (horizontal)
             {
+                m_wheelHAccum += delta;
                 const int step = static_cast<int>(vs.aveCharWidth * 4.0);
-                const int newX = std::max(0, xOffset + (delta > 0 ? step : -step));
-                HorizontalScrollTo(newX);
+                while (m_wheelHAccum >= WHEEL_DELTA)
+                {
+                    m_wheelHAccum -= WHEEL_DELTA;
+                    HorizontalScrollTo(std::max(0, xOffset + step));
+                }
+                while (m_wheelHAccum <= -WHEEL_DELTA)
+                {
+                    m_wheelHAccum += WHEEL_DELTA;
+                    HorizontalScrollTo(std::max(0, xOffset - step));
+                }
             }
             else
             {
+                m_wheelVAccum += delta;
                 UINT scrollLines = 3;
                 ::SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &scrollLines, 0);
-                const Sci::Line lines = (delta > 0 ? -1 : 1) * static_cast<Sci::Line>(scrollLines == 0 ? 3 : scrollLines);
-                ScrollTo(topLine + lines);
+                const Sci::Line linesPerNotch = static_cast<Sci::Line>(scrollLines == 0 ? 3 : scrollLines);
+                while (m_wheelVAccum >= WHEEL_DELTA)
+                {
+                    m_wheelVAccum -= WHEEL_DELTA;
+                    ScrollTo(topLine - linesPerNotch);
+                }
+                while (m_wheelVAccum <= -WHEEL_DELTA)
+                {
+                    m_wheelVAccum += WHEEL_DELTA;
+                    ScrollTo(topLine + linesPerNotch);
+                }
             }
         }
 
@@ -641,6 +663,9 @@ namespace Scintilla::Internal
         ScrollBarState m_scrollState{};
         float m_widthDips = 0.0f;
         float m_heightDips = 0.0f;
+        int m_wheelZoomAccum = 0;
+        int m_wheelVAccum = 0;
+        int m_wheelHAccum = 0;
         bool m_dirtyAll = true;
         std::optional<PRectangle> m_dirtyRect;
     };

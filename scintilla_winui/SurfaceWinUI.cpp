@@ -144,6 +144,8 @@ namespace Scintilla::Internal
             FLOAT yDescent = 1.0f;
             FLOAT yInternalLeading = 0.0f;
             FLOAT aveCharWidth = 8.0f;
+            bool hasAsciiWidths = false;
+            FLOAT asciiWidths[128]{};
 
             explicit FontDirectWrite(const FontParameters &fp)
                 : extraFontFlag(fp.extraFontFlag)
@@ -196,13 +198,21 @@ namespace Scintilla::Internal
 
                 textFormat->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
 
+                // Measure all printable ASCII characters (0x20..0x7E) in a single DirectWrite layout call.
+                // This gives both exact line metrics and an O(1) lookup table for ASCII MeasureWidths/WidthText.
+                constexpr UINT32 kAsciiCount = 95; // 0x20..0x7E
+                wchar_t asciiSample[kAsciiCount];
+                for (UINT32 i = 0; i < kAsciiCount; ++i)
+                {
+                    asciiSample[i] = static_cast<wchar_t>(0x20 + i);
+                }
+
                 ComPtr<IDWriteTextLayout> layout;
-                const wchar_t sample[] = L"X";
                 if (SUCCEEDED(g_dwriteFactory->CreateTextLayout(
-                        sample,
-                        1,
+                        asciiSample,
+                        kAsciiCount,
                         textFormat.Get(),
-                        1000.0f,
+                        100000.0f,
                         1000.0f,
                         layout.GetAddressOf())) &&
                     layout)
@@ -215,10 +225,25 @@ namespace Scintilla::Internal
                         yDescent = std::max(1.0f, lineMetrics.height - lineMetrics.baseline);
                         yInternalLeading = std::max(0.0f, lineMetrics.height - height);
                     }
-                    DWRITE_TEXT_METRICS textMetrics{};
-                    if (SUCCEEDED(layout->GetMetrics(&textMetrics)) && textMetrics.widthIncludingTrailingWhitespace > 0.0f)
+
+                    DWRITE_CLUSTER_METRICS clusters[kAsciiCount]{};
+                    UINT32 clusterCount = 0;
+                    if (SUCCEEDED(layout->GetClusterMetrics(clusters, kAsciiCount, &clusterCount)) && clusterCount == kAsciiCount)
                     {
-                        aveCharWidth = textMetrics.widthIncludingTrailingWhitespace;
+                        for (UINT32 i = 0; i < kAsciiCount; ++i)
+                        {
+                            asciiWidths[0x20 + i] = clusters[i].width;
+                        }
+                        aveCharWidth = asciiWidths['X'] > 0.0f ? asciiWidths['X'] : 8.0f;
+                        hasAsciiWidths = true;
+                    }
+                    else
+                    {
+                        DWRITE_TEXT_METRICS textMetrics{};
+                        if (SUCCEEDED(layout->GetMetrics(&textMetrics)) && textMetrics.widthIncludingTrailingWhitespace > 0.0f)
+                        {
+                            aveCharWidth = textMetrics.widthIncludingTrailingWhitespace / static_cast<FLOAT>(kAsciiCount);
+                        }
                     }
                 }
             }
@@ -506,6 +531,23 @@ namespace Scintilla::Internal
                 {
                     return;
                 }
+                if (!back.has_value())
+                {
+                    // Skip drawing space-only runs in transparent mode
+                    bool allSpaces = true;
+                    for (const char ch : text)
+                    {
+                        if (ch != ' ')
+                        {
+                            allSpaces = false;
+                            break;
+                        }
+                    }
+                    if (allSpaces)
+                    {
+                        return;
+                    }
+                }
                 const auto *fdw = FontDirectWrite::Cast(font_);
                 if (!fdw->textFormat)
                 {
@@ -519,10 +561,41 @@ namespace Scintilla::Internal
                     return;
                 }
 
-                const std::wstring wide = DecodeText(text, codePage);
-                if (wide.empty())
+                // Fast stack-buffer ASCII conversion to avoid heap allocation on common tokens
+                wchar_t stackWide[256];
+                std::wstring heapWide;
+                const wchar_t *widePtr = nullptr;
+                UINT32 wideLen = 0;
+
+                if (text.size() <= std::size(stackWide))
                 {
-                    return;
+                    bool pureAscii = true;
+                    for (size_t i = 0; i < text.size(); ++i)
+                    {
+                        const unsigned char c = static_cast<unsigned char>(text[i]);
+                        if (c >= 0x80)
+                        {
+                            pureAscii = false;
+                            break;
+                        }
+                        stackWide[i] = static_cast<wchar_t>(c);
+                    }
+                    if (pureAscii)
+                    {
+                        widePtr = stackWide;
+                        wideLen = static_cast<UINT32>(text.size());
+                    }
+                }
+
+                if (!widePtr)
+                {
+                    heapWide = DecodeText(text, codePage);
+                    if (heapWide.empty())
+                    {
+                        return;
+                    }
+                    widePtr = heapWide.c_str();
+                    wideLen = static_cast<UINT32>(heapWide.size());
                 }
 
                 D2D1_RECT_F rcText = rcDraw;
@@ -539,8 +612,8 @@ namespace Scintilla::Internal
                 }
 
                 renderTarget->DrawText(
-                    wide.c_str(),
-                    static_cast<UINT32>(wide.size()),
+                    widePtr,
+                    wideLen,
                     fdw->textFormat.Get(),
                     rcText,
                     brush.Get(),
@@ -554,6 +627,29 @@ namespace Scintilla::Internal
                     return;
                 }
                 const auto *fdw = FontDirectWrite::Cast(font_);
+
+                // Fast path: printable ASCII with cached DirectWrite per-character advances
+                if (fdw->hasAsciiWidths)
+                {
+                    bool allPrintableAscii = true;
+                    XYPOSITION x = 0.0;
+                    for (size_t i = 0; i < text.size(); ++i)
+                    {
+                        const unsigned char c = static_cast<unsigned char>(text[i]);
+                        if (c < 0x20 || c > 0x7E)
+                        {
+                            allPrintableAscii = false;
+                            break;
+                        }
+                        x += static_cast<XYPOSITION>(fdw->asciiWidths[c]);
+                        positions[i] = x;
+                    }
+                    if (allPrintableAscii)
+                    {
+                        return;
+                    }
+                }
+
                 if (!fdw->textFormat || !g_dwriteFactory)
                 {
                     for (size_t i = 0; i < text.size(); ++i)
@@ -670,6 +766,25 @@ namespace Scintilla::Internal
                     return 0.0;
                 }
                 const auto *fdw = FontDirectWrite::Cast(font_);
+                if (fdw->hasAsciiWidths)
+                {
+                    bool allPrintableAscii = true;
+                    XYPOSITION total = 0.0;
+                    for (const char ch : text)
+                    {
+                        const unsigned char c = static_cast<unsigned char>(ch);
+                        if (c < 0x20 || c > 0x7E)
+                        {
+                            allPrintableAscii = false;
+                            break;
+                        }
+                        total += static_cast<XYPOSITION>(fdw->asciiWidths[c]);
+                    }
+                    if (allPrintableAscii)
+                    {
+                        return total;
+                    }
+                }
                 if (!fdw->textFormat || !g_dwriteFactory)
                 {
                     return static_cast<XYPOSITION>(text.size()) * fdw->aveCharWidth;
