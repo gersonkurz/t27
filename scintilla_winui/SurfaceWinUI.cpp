@@ -33,6 +33,7 @@
 #include "DBCS.h"
 #include "PlatWinUI.h"
 #include "SurfaceWinUI.h"
+#include "PerfLog.h"
 
 using Microsoft::WRL::ComPtr;
 
@@ -151,6 +152,7 @@ namespace Scintilla::Internal
                 : extraFontFlag(fp.extraFontFlag)
                 , characterSet(fp.characterSet)
             {
+                const ScintillaWinUI::PerfTimer pt;
                 LoadD2DWinUI();
                 if (!g_dwriteFactory)
                 {
@@ -245,6 +247,17 @@ namespace Scintilla::Internal
                             aveCharWidth = textMetrics.widthIncludingTrailingWhitespace / static_cast<FLOAT>(kAsciiCount);
                         }
                     }
+                }
+                if (ScintillaWinUI::IsPerfLogEnabled())
+                {
+                    ScintillaWinUI::PerfLogf(
+                        "FONT_ALLOC face=\"%s\" size=%.1f wt=%d it=%d ascii=%d elapsed=%.3fms",
+                        fp.faceName ? fp.faceName : "",
+                        fp.size,
+                        static_cast<int>(fp.weight),
+                        fp.italic ? 1 : 0,
+                        hasAsciiWidths ? 1 : 0,
+                        pt.ElapsedMs());
                 }
             }
 
@@ -524,7 +537,10 @@ namespace Scintilla::Internal
                     SetBrushColour(*back);
                     if (brush)
                     {
+                        const auto prevAA = renderTarget->GetAntialiasMode();
+                        renderTarget->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
                         renderTarget->FillRectangle(rcDraw, brush.Get());
+                        renderTarget->SetAntialiasMode(prevAA);
                     }
                 }
                 if (text.empty())

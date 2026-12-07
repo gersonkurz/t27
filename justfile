@@ -36,6 +36,10 @@ build-release:
 run configuration="Debug" target_platform=platform: (build configuration target_platform)
     start "" "bin\{{target_platform}}\{{configuration}}\T27.exe"
 
+# Build and launch T27 with high-resolution performance/event logging to temp\t27_perf.log.
+run-log configuration="Release" target_platform=platform: (build configuration target_platform)
+    start "" "bin\{{target_platform}}\{{configuration}}\T27.exe" --log temp\t27_perf.log
+
 # Build and run the automated GUI self-test (including 100 MB async ILoader benchmark).
 selftest configuration="Release" target_platform=platform: (build configuration target_platform)
     start /wait "" "bin\{{target_platform}}\{{configuration}}\T27.exe" --selftest --selftest-log "temp\selftest.log"

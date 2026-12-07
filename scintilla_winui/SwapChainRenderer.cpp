@@ -1,5 +1,6 @@
 #include "SwapChainRenderer.h"
 #include "SurfaceWinUI.h"
+#include "PerfLog.h"
 
 #include <algorithm>
 #include <cmath>
@@ -123,10 +124,16 @@ namespace Scintilla::Internal
 
         if (!m_swapChain || sizeChanged)
         {
+            const ScintillaWinUI::PerfTimer pt;
+            const bool existed = (m_swapChain != nullptr);
             if (!CreateOrResizeSwapChain())
             {
                 return false;
             }
+            ScintillaWinUI::PerfLogf(
+                "SWAPCHAIN_%s dips=%.1fx%.1f scale=%.2fx%.2f pix=%ux%u elapsed=%.3fms",
+                existed ? "RESIZE" : "CREATE",
+                widthDips, heightDips, scaleX, scaleY, newPixelW, newPixelH, pt.ElapsedMs());
         }
         else if (scaleChanged)
         {
@@ -289,14 +296,18 @@ namespace Scintilla::Internal
             return false;
         }
 
+        const ScintillaWinUI::PerfTimer ptEnd;
         HRESULT hr = m_d2dContext->EndDraw();
+        const double endDrawMs = ptEnd.ElapsedMs();
         if (hr == D2DERR_RECREATE_TARGET)
         {
+            ScintillaWinUI::PerfLogf("ENDDRAW D2DERR_RECREATE_TARGET");
             HandleDeviceLost();
             return false;
         }
         if (FAILED(hr))
         {
+            ScintillaWinUI::PerfLogf("ENDDRAW FAILED hr=0x%08lX", static_cast<unsigned long>(hr));
             return false;
         }
 
@@ -304,7 +315,13 @@ namespace Scintilla::Internal
         DXGI_PRESENT_PARAMETERS params{};
         (void)dirtyRectDips;
 
+        const ScintillaWinUI::PerfTimer ptPres;
         hr = m_swapChain->Present1(0, 0, &params);
+        const double presentMs = ptPres.ElapsedMs();
+        if (ScintillaWinUI::IsPerfLogEnabled())
+        {
+            ScintillaWinUI::PerfLogf("D2D_END=%.3fms DXGI_PRESENT=%.3fms hr=0x%08lX", endDrawMs, presentMs, static_cast<unsigned long>(hr));
+        }
         if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET)
         {
             HandleDeviceLost();

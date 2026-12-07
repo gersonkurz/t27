@@ -1,5 +1,6 @@
 #include "ScintillaControl.h"
 #include "SwapChainRenderer.h"
+#include "PerfLog.h"
 
 #include <algorithm>
 #include <chrono>
@@ -311,9 +312,16 @@ namespace ScintillaWinUI
             const auto pt = e.GetCurrentPoint(self->m_swapChainPanel);
             const auto props = pt.Properties();
             const int delta = props.MouseWheelDelta();
+            const auto mods = self->CurrentModifiers();
             const bool horizontal = props.IsHorizontalMouseWheel() ||
-                                    Scintilla::FlagSet(self->CurrentModifiers(), Scintilla::KeyMod::Shift);
-            self->m_host->OnPointerWheel(delta, horizontal, self->CurrentModifiers());
+                                    Scintilla::FlagSet(mods, Scintilla::KeyMod::Shift);
+            const PerfTimer wt;
+            self->m_host->OnPointerWheel(delta, horizontal, mods);
+            PerfLogf("WHEEL delta=%d horiz=%d ctrl=%d elapsed=%.3fms",
+                delta,
+                horizontal ? 1 : 0,
+                Scintilla::FlagSet(mods, Scintilla::KeyMod::Ctrl) ? 1 : 0,
+                wt.ElapsedMs());
             e.Handled(true);
         });
 
@@ -579,6 +587,7 @@ namespace ScintillaWinUI
         }
         if (m_renderer && m_renderer->Resize(w, h, sx, sy))
         {
+            PerfLogf("SIZE_CHANGED dips=%.1fx%.1f scale=%.2fx%.2f", w, h, sx, sy);
             m_host->SetViewportSize(w, h);
             // Paint synchronously right after ResizeBuffers so DWM never composites a cleared backbuffer.
             DoPaint();
@@ -592,12 +601,15 @@ namespace ScintillaWinUI
         {
             return;
         }
+        const PerfTimer totalTimer;
         ID2D1DeviceContext *ctx = m_renderer->BeginDraw();
         if (!ctx)
         {
             return;
         }
+        const PerfTimer sciTimer;
         const auto paintedRect = m_host->Paint(ctx);
+        const double sciMs = sciTimer.ElapsedMs();
         std::optional<D2D1_RECT_F> dirty;
         if (paintedRect.has_value())
         {
@@ -613,6 +625,7 @@ namespace ScintillaWinUI
             m_host->SetViewportSize(m_renderer->WidthDips(), m_renderer->HeightDips());
             RequestRepaint();
         }
+        PerfLogf("PAINT_FRAME sci=%.3fms total=%.3fms", sciMs, totalTimer.ElapsedMs());
     }
 
     Scintilla::KeyMod ScintillaControl::CurrentModifiers() const noexcept
@@ -647,7 +660,11 @@ namespace ScintillaWinUI
         {
             if (auto self = weak.lock())
             {
-                self->DoPaint();
+                self->m_paintScheduled = false;
+                if (self->m_host && self->m_host->HasPendingPaint())
+                {
+                    self->DoPaint();
+                }
             }
         });
     }
@@ -672,6 +689,12 @@ namespace ScintillaWinUI
         m_hScroll.Value(state.horizontalValue);
         m_hScroll.IsEnabled(state.horizontalVisible);
 
+        if (IsPerfLogEnabled())
+        {
+            PerfLogf("SCROLLBARS vMax=%.1f vPage=%.1f vVal=%.1f vEn=%d hMax=%.1f hPage=%.1f hVal=%.1f hEn=%d",
+                state.verticalMax, state.verticalViewport, state.verticalValue, state.verticalVisible ? 1 : 0,
+                state.horizontalMax, state.horizontalViewport, state.horizontalValue, state.horizontalVisible ? 1 : 0);
+        }
         m_updatingScrollBars = false;
     }
 
@@ -732,6 +755,7 @@ namespace ScintillaWinUI
             {
                 if (auto self = weak.lock(); self && !self->m_isShutdown && self->m_host)
                 {
+                    PerfLogf("TIMER_TICK reason=%d", reasonIndex);
                     self->m_host->OnTimerTick(reasonIndex);
                 }
             });

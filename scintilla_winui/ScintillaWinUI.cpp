@@ -179,15 +179,26 @@ namespace Scintilla::Internal
             surface->Init(static_cast<SurfaceID>(d2dContext), wMain.GetID());
             surface->SetMode(SurfaceMode(pdoc->dbcsCodePage, bidirectional != Bidirectional::Disabled));
 
-            paintState = PaintState::painting;
-            Paint(surface.get(), paintRect);
-            surface->Release();
-            paintState = PaintState::notPainting;
+            // Clear backbuffer with default editor background so stale pixels from previous frames
+            // can never bleed through on fractional DPI (e.g. 150%) or after zoom changes.
+            const ColourRGBA bg = vs.styles[StyleDefault].back;
+            d2dContext->Clear(D2D1::ColorF(bg.GetRedComponent(), bg.GetGreenComponent(), bg.GetBlueComponent(), 1.0f));
 
-            if (paintState == PaintState::abandoned)
+            // If Scintilla abandons Paint() (e.g. after ZoomIn refreshes style metrics/scrollbars),
+            // immediately repaint in the same frame instead of presenting a half-drawn frame.
+            for (int attempt = 0; attempt < 2; ++attempt)
             {
-                InvalidateHostAll();
+                paintState = PaintState::painting;
+                Paint(surface.get(), paintRect);
+                const bool abandoned = (paintState == PaintState::abandoned);
+                paintState = PaintState::notPainting;
+                if (!abandoned)
+                {
+                    break;
+                }
+                d2dContext->Clear(D2D1::ColorF(bg.GetRedComponent(), bg.GetGreenComponent(), bg.GetBlueComponent(), 1.0f));
             }
+            surface->Release();
 
             return paintRect;
         }

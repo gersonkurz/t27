@@ -77,6 +77,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ClInclude Include="PerfLog.h" />
     <ClInclude Include="PlatWinUI.h" />
     <ClInclude Include="SurfaceWinUI.h" />
     <ClInclude Include="SwapChainRenderer.h" />
@@ -85,6 +86,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ClCompile Include="PerfLog.cpp">
+      <LanguageStandard>stdcpplatest</LanguageStandard>
+    </ClCompile>
     <ClCompile Include="PlatWinUI.cpp">
       <LanguageStandard>stdcpplatest</LanguageStandard>
     </ClCompile>
