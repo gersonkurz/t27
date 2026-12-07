@@ -142,6 +142,8 @@ namespace ScintillaWinUI
         //   Row 0, Col 1: ScrollBar (Vertical)
         //   Row 1, Col 0: ScrollBar (Horizontal)
         m_rootGrid = Grid();
+        m_rootGrid.HorizontalAlignment(HorizontalAlignment::Stretch);
+        m_rootGrid.VerticalAlignment(VerticalAlignment::Stretch);
         m_rootGrid.Background(SolidColorBrush(winrt::Microsoft::UI::Colors::Transparent()));
 
         ColumnDefinition colMain;
@@ -159,6 +161,8 @@ namespace ScintillaWinUI
         m_rootGrid.RowDefinitions().Append(rowHScroll);
 
         m_swapChainPanel = SwapChainPanel();
+        m_swapChainPanel.HorizontalAlignment(HorizontalAlignment::Stretch);
+        m_swapChainPanel.VerticalAlignment(VerticalAlignment::Stretch);
 
         m_focusHost = ContentControl();
         m_focusHost.IsTabStop(true);
@@ -250,6 +254,10 @@ namespace ScintillaWinUI
             const unsigned int tsMs = static_cast<unsigned int>(pt.Timestamp() / 1000);
             self->m_capturedPointer = e.Pointer();
             self->m_host->OnPointerPressed(pos.X, pos.Y, tsMs, self->CurrentModifiers(), rightButton);
+            if (rightButton)
+            {
+                self->ShowContextMenu(pos.X, pos.Y);
+            }
             e.Handled(true);
         });
 
@@ -437,6 +445,49 @@ namespace ScintillaWinUI
         {
             m_focusHost.Focus(FocusState::Programmatic);
         }
+    }
+
+    void ScintillaControl::ShowContextMenu(float x, float y)
+    {
+        if (m_isShutdown || !m_host || !m_swapChainPanel)
+        {
+            return;
+        }
+        auto &sci = m_host->Call();
+        const bool readOnly = sci.ReadOnly();
+        const bool hasSelection = !sci.SelectionEmpty();
+
+        MenuFlyout flyout;
+        std::weak_ptr<ScintillaControl> weak = weak_from_this();
+
+        auto addItem = [&](const wchar_t *label, bool enabled, std::function<void(Scintilla::ScintillaCall &)> action)
+        {
+            MenuFlyoutItem item;
+            item.Text(label);
+            item.IsEnabled(enabled);
+            item.Click([weak, action = std::move(action)](winrt::Windows::Foundation::IInspectable const &, RoutedEventArgs const &)
+            {
+                if (auto self = weak.lock(); self && !self->m_isShutdown && self->m_host)
+                {
+                    action(self->m_host->Call());
+                }
+            });
+            flyout.Items().Append(item);
+        };
+
+        addItem(L"Undo", !readOnly && sci.CanUndo(), [](auto &s) { s.Undo(); });
+        addItem(L"Redo", !readOnly && sci.CanRedo(), [](auto &s) { s.Redo(); });
+        flyout.Items().Append(MenuFlyoutSeparator());
+        addItem(L"Cut", !readOnly && hasSelection, [](auto &s) { s.Cut(); });
+        addItem(L"Copy", hasSelection, [](auto &s) { s.Copy(); });
+        addItem(L"Paste", !readOnly && sci.CanPaste(), [](auto &s) { s.Paste(); });
+        addItem(L"Delete", !readOnly && hasSelection, [](auto &s) { s.Clear(); });
+        flyout.Items().Append(MenuFlyoutSeparator());
+        addItem(L"Select All", sci.Length() > 0, [](auto &s) { s.SelectAll(); });
+
+        FlyoutShowOptions opts;
+        opts.Position(winrt::Windows::Foundation::Point(x, y));
+        flyout.ShowAt(m_swapChainPanel, opts);
     }
 
     void ScintillaControl::UpdateSizeAndScale()

@@ -59,6 +59,7 @@ namespace ScintillaWinUI
         void DoPaint();
         void ScheduleIdleStep();
         void UpdateSizeAndScale();
+        void ShowContextMenu(float x, float y);
         Scintilla::KeyMod CurrentModifiers() const noexcept;
 
         winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher{ nullptr };
