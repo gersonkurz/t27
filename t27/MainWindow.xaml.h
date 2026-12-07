@@ -8,6 +8,7 @@
 #include "DocumentTab.h"
 #include "Settings.h"
 #include "Theme.h"
+#include "WorkspaceTools.h"
 
 namespace winrt::T27::implementation
 {
@@ -54,6 +55,16 @@ namespace winrt::T27::implementation
         void OnTabCloseRequested(winrt::Microsoft::UI::Xaml::Controls::TabView const &, winrt::Microsoft::UI::Xaml::Controls::TabViewTabCloseRequestedEventArgs const &);
         void OnTabSelectionChanged(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const &);
 
+        // Drag-and-drop & Bottom Panel (Find in Files / Output)
+        void OnRootDragOver(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::DragEventArgs const &);
+        winrt::Windows::Foundation::IAsyncAction OnRootDrop(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::DragEventArgs const &);
+        void OnShowFindInFilesClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnShowOutputClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnCloseBottomPanelClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnRunFindInFilesClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnRunCommandClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnBottomResultItemClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::Controls::ItemClickEventArgs const &);
+
     private:
         std::shared_ptr<::T27::DocumentTab> CreateNewTab(const std::wstring &title, const std::string &lexerName, bool selectTab = true);
         void OpenFileInTab(const std::wstring &filePath, std::function<void(bool, double)> onFinished = nullptr);
@@ -76,11 +87,22 @@ namespace winrt::T27::implementation
         std::wstring ShowOpenFileDialog();
         std::wstring ShowSaveFileDialog(const std::wstring &defaultName);
 
+        void OpenFileAtLine(const std::wstring &filePath, int lineNumber);
+        std::wstring DefaultWorkspaceFolder();
+
         ::T27::AppSettings m_settings;
         const ::T27::Base16Palette *m_theme = nullptr;
         std::vector<std::shared_ptr<::T27::DocumentTab>> m_tabs;
         int m_untitledCounter = 1;
         winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher{ nullptr };
+
+        struct BottomEntry
+        {
+            std::wstring filePath;
+            int lineNumber = 0;
+        };
+        std::vector<BottomEntry> m_bottomEntries;
+        std::shared_ptr<std::atomic<bool>> m_bottomTaskCancel;
     };
 }
 

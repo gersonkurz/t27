@@ -11,6 +11,8 @@
 #include <shobjidl.h>
 #include <microsoft.ui.xaml.window.h>
 
+#include <winrt/Windows.ApplicationModel.DataTransfer.h>
+#include <winrt/Windows.Storage.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.h>
 #include <winrt/Microsoft.UI.Xaml.Input.h>
@@ -109,6 +111,10 @@ int main()
         Closed([this](auto const &, auto const &)
         {
             ::T27::SaveSettings(m_settings);
+            if (m_bottomTaskCancel)
+            {
+                m_bottomTaskCancel->store(true, std::memory_order_relaxed);
+            }
             for (auto &t : m_tabs)
             {
                 if (t->cancelLoad)
@@ -178,6 +184,10 @@ int main()
         FindBar().Background(bg01);
         FindBar().BorderBrush(border02);
         FindStatusText().Foreground(fg03);
+        BottomPanel().Background(bg01);
+        BottomPanel().BorderBrush(border02);
+        FifStatusText().Foreground(fg03);
+        OutputStatusText().Foreground(fg03);
 
         StatusBarGrid().Background(bg01);
         StatusBarGrid().BorderBrush(border02);
@@ -944,6 +954,206 @@ int main()
     void MainWindow::OnTabSelectionChanged(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::Controls::SelectionChangedEventArgs const &)
     {
         UpdateStatusBar();
+    }
+
+    // ---- Drag-and-Drop & Bottom Panel (Find in Files / Output) ----
+
+    void MainWindow::OnRootDragOver(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::DragEventArgs const &e)
+    {
+        if (e.DataView().Contains(winrt::Windows::ApplicationModel::DataTransfer::StandardDataFormats::StorageItems()))
+        {
+            e.AcceptedOperation(winrt::Windows::ApplicationModel::DataTransfer::DataPackageOperation::Copy);
+        }
+    }
+
+    winrt::Windows::Foundation::IAsyncAction MainWindow::OnRootDrop(
+        winrt::Windows::Foundation::IInspectable const &,
+        winrt::Microsoft::UI::Xaml::DragEventArgs const &e)
+    {
+        if (e.DataView().Contains(winrt::Windows::ApplicationModel::DataTransfer::StandardDataFormats::StorageItems()))
+        {
+            auto items = co_await e.DataView().GetStorageItemsAsync();
+            for (auto const &item : items)
+            {
+                if (auto file = item.try_as<winrt::Windows::Storage::StorageFile>())
+                {
+                    const std::wstring path(file.Path());
+                    if (!path.empty())
+                    {
+                        OpenFileInTab(path);
+                    }
+                }
+            }
+        }
+    }
+
+    std::wstring MainWindow::DefaultWorkspaceFolder()
+    {
+        if (auto tab = ActiveTab(); tab && !tab->filePath.empty())
+        {
+            return std::filesystem::path(tab->filePath).parent_path().wstring();
+        }
+        return std::filesystem::current_path().wstring();
+    }
+
+    void MainWindow::OpenFileAtLine(const std::wstring &filePath, int lineNumber)
+    {
+        OpenFileInTab(filePath, [this, lineNumber](bool loaded, double)
+        {
+            if (loaded && lineNumber > 0)
+            {
+                if (auto tab = ActiveTab(); tab && tab->editor)
+                {
+                    auto &sci = tab->editor->Call();
+                    sci.GotoLine(lineNumber - 1);
+                    sci.ScrollCaret();
+                    tab->editor->Focus();
+                }
+            }
+        });
+    }
+
+    void MainWindow::OnShowFindInFilesClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    {
+        BottomPanel().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Visible);
+        FindInFilesControls().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Visible);
+        OutputControls().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
+        if (FifFolderBox().Text().empty())
+        {
+            FifFolderBox().Text(DefaultWorkspaceFolder());
+        }
+        FifQueryBox().Focus(winrt::Microsoft::UI::Xaml::FocusState::Programmatic);
+    }
+
+    void MainWindow::OnShowOutputClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    {
+        BottomPanel().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Visible);
+        FindInFilesControls().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
+        OutputControls().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Visible);
+        CommandBox().Focus(winrt::Microsoft::UI::Xaml::FocusState::Programmatic);
+    }
+
+    void MainWindow::OnCloseBottomPanelClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    {
+        if (m_bottomTaskCancel)
+        {
+            m_bottomTaskCancel->store(true, std::memory_order_relaxed);
+        }
+        BottomPanel().Visibility(winrt::Microsoft::UI::Xaml::Visibility::Collapsed);
+        if (auto t = ActiveTab(); t && t->editor) t->editor->Focus();
+    }
+
+    void MainWindow::OnRunFindInFilesClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    {
+        if (m_bottomTaskCancel)
+        {
+            m_bottomTaskCancel->store(true, std::memory_order_relaxed);
+        }
+        m_bottomTaskCancel = std::make_shared<std::atomic<bool>>(false);
+        m_bottomEntries.clear();
+        BottomResultsList().Items().Clear();
+
+        const std::wstring folder(FifFolderBox().Text());
+        const std::string query = winrt::to_string(FifQueryBox().Text());
+        if (folder.empty() || query.empty())
+        {
+            FifStatusText().Text(L"Enter query and folder");
+            return;
+        }
+        FifStatusText().Text(L"Searching...");
+
+        ::T27::FindInFilesAsync(
+            folder,
+            query,
+            MatchCaseToggle().IsChecked().GetBoolean(),
+            m_bottomTaskCancel,
+            [this](::T27::SearchHit hit)
+            {
+                if (!m_dispatcher) return;
+                m_dispatcher.TryEnqueue([this, hit = std::move(hit)]()
+                {
+                    const std::wstring display = std::format(
+                        L"{}({}): {}",
+                        std::filesystem::path(hit.filePath).filename().wstring(),
+                        hit.lineNumber,
+                        winrt::to_hstring(hit.preview));
+                    m_bottomEntries.push_back({ hit.filePath, hit.lineNumber });
+                    BottomResultsList().Items().Append(winrt::box_value(display));
+                });
+            },
+            [this](int totalHits, int filesScanned)
+            {
+                if (!m_dispatcher) return;
+                m_dispatcher.TryEnqueue([this, totalHits, filesScanned]()
+                {
+                    FifStatusText().Text(std::format(L"{} match(es) in {} file(s)", totalHits, filesScanned));
+                });
+            });
+    }
+
+    void MainWindow::OnRunCommandClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    {
+        if (m_bottomTaskCancel)
+        {
+            m_bottomTaskCancel->store(true, std::memory_order_relaxed);
+        }
+        m_bottomTaskCancel = std::make_shared<std::atomic<bool>>(false);
+        m_bottomEntries.clear();
+        BottomResultsList().Items().Clear();
+
+        const std::wstring cmd(CommandBox().Text());
+        if (cmd.empty())
+        {
+            OutputStatusText().Text(L"Enter a command");
+            return;
+        }
+        const std::wstring cwd = DefaultWorkspaceFolder();
+        OutputStatusText().Text(L"Running...");
+
+        ::T27::RunCommandAsync(
+            cmd,
+            cwd,
+            m_bottomTaskCancel,
+            [this, cwd](std::string line)
+            {
+                if (!m_dispatcher) return;
+                const auto loc = ::T27::ParseErrorLocation(line, cwd);
+                m_dispatcher.TryEnqueue([this, line = std::move(line), loc]()
+                {
+                    if (loc.has_value())
+                    {
+                        m_bottomEntries.push_back({ loc->filePath, loc->lineNumber });
+                    }
+                    else
+                    {
+                        m_bottomEntries.push_back({ L"", 0 });
+                    }
+                    BottomResultsList().Items().Append(winrt::box_value(winrt::to_hstring(line)));
+                });
+            },
+            [this](DWORD exitCode)
+            {
+                if (!m_dispatcher) return;
+                m_dispatcher.TryEnqueue([this, exitCode]()
+                {
+                    OutputStatusText().Text(std::format(L"Exited ({})", exitCode));
+                });
+            });
+    }
+
+    void MainWindow::OnBottomResultItemClick(
+        winrt::Windows::Foundation::IInspectable const &,
+        winrt::Microsoft::UI::Xaml::Controls::ItemClickEventArgs const &e)
+    {
+        uint32_t index = 0;
+        if (BottomResultsList().Items().IndexOf(e.ClickedItem(), index) && index < m_bottomEntries.size())
+        {
+            const auto &entry = m_bottomEntries[index];
+            if (!entry.filePath.empty() && entry.lineNumber > 0)
+            {
+                OpenFileAtLine(entry.filePath, entry.lineNumber);
+            }
+        }
     }
 
     // ---- Automated GUI --selftest harness ----

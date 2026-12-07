@@ -116,6 +116,7 @@
     <ClInclude Include="LexerRegistry.h" />
     <ClInclude Include="Settings.h" />
     <ClInclude Include="Theme.h" />
+    <ClInclude Include="WorkspaceTools.h" />
   </ItemGroup>
 
   <ItemGroup>
@@ -141,6 +142,7 @@
     <ClCompile Include="LexerRegistry.cpp" />
     <ClCompile Include="Settings.cpp" />
     <ClCompile Include="Theme.cpp" />
+    <ClCompile Include="WorkspaceTools.cpp" />
     <ClCompile Include="$(GeneratedFilesDir)module.g.cpp" />
   </ItemGroup>
 

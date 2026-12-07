@@ -9,11 +9,12 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="RootGrid">
+    <Grid x:Name="RootGrid" AllowDrop="True" DragOver="OnRootDragOver" Drop="OnRootDrop">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
@@ -72,6 +73,11 @@
                         <KeyboardAccelerator Modifiers="Control" Key="H" />
                     </MenuFlyoutItem.KeyboardAccelerators>
                 </MenuFlyoutItem>
+                <MenuFlyoutItem Text="Find in Files..." Click="OnShowFindInFilesClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control,Shift" Key="F" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
                 <MenuFlyoutSeparator />
                 <MenuFlyoutItem Text="Find Next" Click="OnFindNextClick">
                     <MenuFlyoutItem.KeyboardAccelerators>
@@ -97,6 +103,14 @@
                 </MenuFlyoutItem>
                 <MenuFlyoutSeparator />
                 <MenuFlyoutSubItem x:Name="ThemeMenu" Text="Theme" />
+            </MenuBarItem>
+
+            <MenuBarItem Title="Tools">
+                <MenuFlyoutItem Text="Run Command / Output..." Click="OnShowOutputClick">
+                    <MenuFlyoutItem.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control,Shift" Key="B" />
+                    </MenuFlyoutItem.KeyboardAccelerators>
+                </MenuFlyoutItem>
             </MenuBarItem>
         </MenuBar>
 
@@ -152,10 +166,66 @@
             TabCloseRequested="OnTabCloseRequested"
             SelectionChanged="OnTabSelectionChanged" />
 
-        <!-- Row 3: StatusBar -->
+        <!-- Row 3: Collapsible Bottom Panel (Find in Files / Output) -->
+        <Border
+            x:Name="BottomPanel"
+            Grid.Row="3"
+            Visibility="Collapsed"
+            Height="220"
+            BorderThickness="0,1,0,0"
+            Padding="10,6">
+            <Grid RowSpacing="6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Panel Header + Controls -->
+                <Grid Grid.Row="0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
+                        <Button x:Name="PanelFindTabBtn" Content="Find in Files" Click="OnShowFindInFilesClick" />
+                        <Button x:Name="PanelOutputTabBtn" Content="Output" Click="OnShowOutputClick" />
+                    </StackPanel>
+
+                    <!-- Find in Files Controls -->
+                    <StackPanel x:Name="FindInFilesControls" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0">
+                        <TextBox x:Name="FifQueryBox" Width="200" PlaceholderText="Search text..." />
+                        <TextBox x:Name="FifFolderBox" Width="260" PlaceholderText="Folder path..." />
+                        <Button Content="Search" Click="OnRunFindInFilesClick" />
+                        <TextBlock x:Name="FifStatusText" VerticalAlignment="Center" FontSize="12" Margin="6,0,0,0" />
+                    </StackPanel>
+
+                    <!-- Output Controls -->
+                    <StackPanel x:Name="OutputControls" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0" Visibility="Collapsed">
+                        <TextBox x:Name="CommandBox" Width="380" PlaceholderText="Command (e.g. just build)..." />
+                        <Button Content="Run" Click="OnRunCommandClick" />
+                        <TextBlock x:Name="OutputStatusText" VerticalAlignment="Center" FontSize="12" Margin="6,0,0,0" />
+                    </StackPanel>
+
+                    <Button Grid.Column="2" Content="Close" Click="OnCloseBottomPanelClick" />
+                </Grid>
+
+                <!-- Results / Output List -->
+                <ListView
+                    x:Name="BottomResultsList"
+                    Grid.Row="1"
+                    IsItemClickEnabled="True"
+                    ItemClick="OnBottomResultItemClick"
+                    FontFamily="Cascadia Mono"
+                    FontSize="12" />
+            </Grid>
+        </Border>
+
+        <!-- Row 4: StatusBar -->
         <Grid
             x:Name="StatusBarGrid"
-            Grid.Row="3"
+            Grid.Row="4"
             Padding="12,4"
             BorderThickness="0,1,0,0">
             <Grid.ColumnDefinitions>
