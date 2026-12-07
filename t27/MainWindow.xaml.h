@@ -47,9 +47,12 @@ namespace winrt::T27::implementation
         void OnFindTextChanged(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::Controls::TextChangedEventArgs const &);
 
         void OnToggleWordWrapClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnToggleWordWrapToolbarClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnZoomInClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnZoomOutClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
         void OnZoomResetClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        void OnElevateClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
+        winrt::Windows::Foundation::IAsyncAction OnAboutClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &);
 
         void OnAddTabButtonClick(winrt::Microsoft::UI::Xaml::Controls::TabView const &, winrt::Windows::Foundation::IInspectable const &);
         void OnTabCloseRequested(winrt::Microsoft::UI::Xaml::Controls::TabView const &, winrt::Microsoft::UI::Xaml::Controls::TabViewTabCloseRequestedEventArgs const &);
@@ -74,6 +77,8 @@ namespace winrt::T27::implementation
 
         void PopulateThemeMenu();
         void ApplyThemeToChromeAndTabs(const ::T27::Base16Palette &theme);
+        void UpdateTitleBarRegions();
+        void ApplyWordWrapSetting(bool enabled);
         void ConfigureTabEditor(const std::shared_ptr<::T27::DocumentTab> &tab);
         void UpdateTabHeader(const std::shared_ptr<::T27::DocumentTab> &tab);
         void UpdateStatusBar();
@@ -94,6 +99,8 @@ namespace winrt::T27::implementation
         const ::T27::Base16Palette *m_theme = nullptr;
         std::vector<std::shared_ptr<::T27::DocumentTab>> m_tabs;
         int m_untitledCounter = 1;
+        bool m_isElevated = false;
+        bool m_isClosed = false;
         winrt::Microsoft::UI::Dispatching::DispatcherQueue m_dispatcher{ nullptr };
 
         struct BottomEntry

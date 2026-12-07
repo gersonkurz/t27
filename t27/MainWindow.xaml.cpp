@@ -5,18 +5,26 @@
 #endif
 
 #include <chrono>
+#include <dwmapi.h>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <shellapi.h>
 #include <shobjidl.h>
 #include <microsoft.ui.xaml.window.h>
 
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
+#include <winrt/Windows.Graphics.h>
 #include <winrt/Windows.Storage.h>
 #include <winrt/Windows.System.h>
 #include <winrt/Windows.UI.h>
+#include <winrt/Microsoft.UI.h>
+#include <winrt/Microsoft.UI.Input.h>
+#include <winrt/Microsoft.UI.Windowing.h>
 #include <winrt/Microsoft.UI.Xaml.Input.h>
 
+#include "ILexer.h"
+#include "Lexilla.h"
 #include "FileLoader.h"
 #include "LexerRegistry.h"
 #include "ScintillaWinUI.h"
@@ -37,6 +45,22 @@ namespace winrt::T27::implementation
         winrt::Microsoft::UI::Xaml::Media::SolidColorBrush BrushFromRgb(uint32_t rgb, uint8_t alpha = 0xFF)
         {
             return winrt::Microsoft::UI::Xaml::Media::SolidColorBrush(WinUIColorFromRgb(rgb, alpha));
+        }
+
+        bool IsProcessElevated() noexcept
+        {
+            HANDLE token = nullptr;
+            if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &token))
+            {
+                return false;
+            }
+            TOKEN_ELEVATION elevation{};
+            DWORD size = sizeof(elevation);
+            const bool elevated =
+                ::GetTokenInformation(token, TokenElevation, &elevation, sizeof(elevation), &size) != FALSE &&
+                elevation.TokenIsElevated != 0;
+            ::CloseHandle(token);
+            return elevated;
         }
 
         constexpr const char *kWelcomeSample =
@@ -88,10 +112,34 @@ int main()
     {
         InitializeComponent();
 
+        // Modernized single-row Fluent title bar (ported from pserv6)
+        ExtendsContentIntoTitleBar(true);
+        SetTitleBar(TitleBarRow());
+        AppWindow().TitleBar().PreferredHeightOption(winrt::Microsoft::UI::Windowing::TitleBarHeightOption::Tall);
+
+        TitleBarRow().SizeChanged([this](auto const &, auto const &) { UpdateTitleBarRegions(); });
+        ToolBarPanel().SizeChanged([this](auto const &, auto const &) { UpdateTitleBarRegions(); });
+        RootGrid().Loaded([this](auto const &, auto const &)
+        {
+            UpdateTitleBarRegions();
+            if (auto root = RootGrid().XamlRoot())
+            {
+                root.Changed([this](auto const &, auto const &) { UpdateTitleBarRegions(); });
+            }
+        });
+
+        // Detect elevation status and update badge + Run as Administrator button
+        m_isElevated = IsProcessElevated();
+        BadgeText().Text(m_isElevated ? L"Administrator" : L"Standard user");
+        ElevateButton().Visibility(m_isElevated ? winrt::Microsoft::UI::Xaml::Visibility::Collapsed : winrt::Microsoft::UI::Xaml::Visibility::Visible);
+        MenuElevateItem().IsEnabled(!m_isElevated);
+        BurgerElevateItem().IsEnabled(!m_isElevated);
+
         m_dispatcher = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
         m_settings = ::T27::LoadSettings();
         m_theme = &::T27::FindThemeById(m_settings.themeId);
         WordWrapMenuItem().IsChecked(m_settings.wordWrap);
+        WordWrapToolbarToggle().IsChecked(m_settings.wordWrap);
 
         PopulateThemeMenu();
         ApplyThemeToChromeAndTabs(*m_theme);
@@ -110,6 +158,7 @@ int main()
 
         Closed([this](auto const &, auto const &)
         {
+            m_isClosed = true;
             ::T27::SaveSettings(m_settings);
             if (m_bottomTaskCancel)
             {
@@ -150,7 +199,9 @@ int main()
     void MainWindow::PopulateThemeMenu()
     {
         ThemeMenu().Items().Clear();
-        for (const auto &t : ::T27::BuiltinThemes())
+        BurgerThemeMenu().Items().Clear();
+
+        auto addThemeItem = [this](winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutSubItem const &target, const ::T27::Base16Palette &t)
         {
             winrt::Microsoft::UI::Xaml::Controls::MenuFlyoutItem item;
             item.Text(winrt::to_hstring(t.name));
@@ -162,8 +213,56 @@ int main()
                 ApplyThemeToChromeAndTabs(*m_theme);
                 ::T27::SaveSettings(m_settings);
             });
-            ThemeMenu().Items().Append(item);
+            target.Items().Append(item);
+        };
+
+        for (const auto &t : ::T27::BuiltinThemes())
+        {
+            addThemeItem(ThemeMenu(), t);
+            addThemeItem(BurgerThemeMenu(), t);
         }
+    }
+
+    void MainWindow::UpdateTitleBarRegions()
+    {
+        if (m_isClosed || !Content())
+        {
+            return;
+        }
+        auto root = Content().XamlRoot();
+        if (!root)
+        {
+            return;
+        }
+        const double scale = root.RasterizationScale();
+        const double inset = AppWindow().TitleBar().RightInset() / scale;
+        if (inset > 0.0 && CaptionInset().Width() != inset)
+        {
+            CaptionInset().Width(inset);
+        }
+
+        std::vector<winrt::Windows::Graphics::RectInt32> rects;
+        for (winrt::Microsoft::UI::Xaml::FrameworkElement const &el : {
+                 BurgerButton().as<winrt::Microsoft::UI::Xaml::FrameworkElement>(),
+                 TopMenuBar().as<winrt::Microsoft::UI::Xaml::FrameworkElement>(),
+                 ToolBarPanel().as<winrt::Microsoft::UI::Xaml::FrameworkElement>(),
+                 ElevateButton().as<winrt::Microsoft::UI::Xaml::FrameworkElement>() })
+        {
+            if (el.Visibility() != winrt::Microsoft::UI::Xaml::Visibility::Visible || el.ActualWidth() <= 0.0)
+            {
+                continue;
+            }
+            const auto origin = el.TransformToVisual(nullptr).TransformPoint({ 0.0f, 0.0f });
+            rects.push_back({
+                static_cast<int32_t>(std::lround(origin.X * scale)),
+                static_cast<int32_t>(std::lround(origin.Y * scale)),
+                static_cast<int32_t>(std::lround(el.ActualWidth() * scale)),
+                static_cast<int32_t>(std::lround(el.ActualHeight() * scale))
+            });
+        }
+
+        winrt::Microsoft::UI::Input::InputNonClientPointerSource::GetForWindowId(AppWindow().Id())
+            .SetRegionRects(winrt::Microsoft::UI::Input::NonClientRegionKind::Passthrough, rects);
     }
 
     void MainWindow::ApplyThemeToChromeAndTabs(const ::T27::Base16Palette &theme)
@@ -180,7 +279,28 @@ int main()
         const auto fg03 = BrushFromRgb(theme.base[0x03]);
 
         RootGrid().Background(bg00);
-        TopMenuBar().Background(bg01);
+        TitleBarRow().Background(bg01);
+        TitleText().Foreground(fg05);
+        RightsBadge().Background(border02);
+        BadgeText().Foreground(m_isElevated ? BrushFromRgb(theme.base[0x0A]) : fg05);
+
+        // Theme native caption buttons (Min/Max/Close) and DWM dark frame
+        const auto titleBar = AppWindow().TitleBar();
+        titleBar.ButtonBackgroundColor(winrt::Microsoft::UI::Colors::Transparent());
+        titleBar.ButtonInactiveBackgroundColor(winrt::Microsoft::UI::Colors::Transparent());
+        titleBar.ButtonForegroundColor(WinUIColorFromRgb(theme.base[0x05]));
+        titleBar.ButtonInactiveForegroundColor(WinUIColorFromRgb(theme.base[0x03]));
+        titleBar.ButtonHoverForegroundColor(WinUIColorFromRgb(theme.base[0x07]));
+        titleBar.ButtonHoverBackgroundColor(WinUIColorFromRgb(theme.base[0x02]));
+        titleBar.ButtonPressedForegroundColor(WinUIColorFromRgb(theme.base[0x07]));
+        titleBar.ButtonPressedBackgroundColor(WinUIColorFromRgb(theme.base[0x03]));
+
+        if (HWND hwnd = GetWindowHwnd())
+        {
+            const BOOL darkMode = theme.isDark ? TRUE : FALSE;
+            ::DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &darkMode, sizeof(darkMode));
+        }
+
         FindBar().Background(bg01);
         FindBar().BorderBrush(border02);
         FindStatusText().Foreground(fg03);
@@ -906,17 +1026,95 @@ int main()
         FindMatch(true, true);
     }
 
-    void MainWindow::OnToggleWordWrapClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    void MainWindow::ApplyWordWrapSetting(bool enabled)
     {
-        m_settings.wordWrap = WordWrapMenuItem().IsChecked();
+        m_settings.wordWrap = enabled;
+        WordWrapMenuItem().IsChecked(enabled);
+        WordWrapToolbarToggle().IsChecked(enabled);
         for (auto &t : m_tabs)
         {
             if (t->editor && !t->largeFileMode)
             {
-                t->editor->Call().SetWrapMode(m_settings.wordWrap ? Scintilla::Wrap::Word : Scintilla::Wrap::None);
+                t->editor->Call().SetWrapMode(enabled ? Scintilla::Wrap::Word : Scintilla::Wrap::None);
             }
         }
         ::T27::SaveSettings(m_settings);
+    }
+
+    void MainWindow::OnToggleWordWrapClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    {
+        ApplyWordWrapSetting(WordWrapMenuItem().IsChecked());
+    }
+
+    void MainWindow::OnToggleWordWrapToolbarClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    {
+        ApplyWordWrapSetting(WordWrapToolbarToggle().IsChecked().GetBoolean());
+    }
+
+    void MainWindow::OnElevateClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    {
+        if (m_isElevated)
+        {
+            return;
+        }
+        ::T27::SaveSettings(m_settings);
+
+        wchar_t exePath[MAX_PATH]{};
+        if (::GetModuleFileNameW(nullptr, exePath, MAX_PATH) == 0)
+        {
+            return;
+        }
+
+        // Pass currently open file paths to the elevated instance so work is preserved.
+        std::wstring params;
+        for (const auto &t : m_tabs)
+        {
+            if (!t->filePath.empty())
+            {
+                if (!params.empty()) params += L" ";
+                params += L"\"" + t->filePath + L"\"";
+            }
+        }
+
+        SHELLEXECUTEINFOW sei{};
+        sei.cbSize = sizeof(sei);
+        sei.hwnd = GetWindowHwnd();
+        sei.lpVerb = L"runas";
+        sei.lpFile = exePath;
+        sei.lpParameters = params.empty() ? nullptr : params.c_str();
+        sei.nShow = SW_SHOWNORMAL;
+
+        if (::ShellExecuteExW(&sei))
+        {
+            Close();
+        }
+    }
+
+    winrt::Windows::Foundation::IAsyncAction MainWindow::OnAboutClick(
+        winrt::Windows::Foundation::IInspectable const &,
+        winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)
+    {
+#if defined(_M_ARM64)
+        constexpr const wchar_t *kArch = L"ARM64";
+#else
+        constexpr const wchar_t *kArch = L"x64";
+#endif
+        const std::wstring body = std::format(
+            L"T27 0.1.0 ({})\n"
+            L"Native C++20 / WinUI 3 text editor powered by ScintillaWinUiPort (Direct2D/DirectWrite) and Lexilla ({} lexers).\n\n"
+            L"Running as administrator: {}\n"
+            L"Settings: {}",
+            kArch,
+            GetLexerCount(),
+            m_isElevated ? L"Yes" : L"No",
+            ::T27::GetSettingsFilePath());
+
+        winrt::Microsoft::UI::Xaml::Controls::ContentDialog dlg;
+        dlg.XamlRoot(RootGrid().XamlRoot());
+        dlg.Title(winrt::box_value(L"About T27"));
+        dlg.Content(winrt::box_value(body));
+        dlg.CloseButtonText(L"OK");
+        co_await dlg.ShowAsync();
     }
 
     void MainWindow::OnZoomInClick(winrt::Windows::Foundation::IInspectable const &, winrt::Microsoft::UI::Xaml::RoutedEventArgs const &)

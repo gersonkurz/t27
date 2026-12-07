@@ -18,101 +18,279 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Row 0: Compact MenuBar -->
-        <MenuBar x:Name="TopMenuBar" Grid.Row="0">
-            <MenuBarItem Title="File">
-                <MenuFlyoutItem Text="New Tab" Click="OnNewTabClick">
-                    <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Modifiers="Control" Key="N" />
-                    </MenuFlyoutItem.KeyboardAccelerators>
-                </MenuFlyoutItem>
-                <MenuFlyoutItem Text="Open..." Click="OnOpenClick">
-                    <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Modifiers="Control" Key="O" />
-                    </MenuFlyoutItem.KeyboardAccelerators>
-                </MenuFlyoutItem>
-                <MenuFlyoutItem Text="Save" Click="OnSaveClick">
-                    <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Modifiers="Control" Key="S" />
-                    </MenuFlyoutItem.KeyboardAccelerators>
-                </MenuFlyoutItem>
-                <MenuFlyoutItem Text="Save As..." Click="OnSaveAsClick">
-                    <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Modifiers="Control,Shift" Key="S" />
-                    </MenuFlyoutItem.KeyboardAccelerators>
-                </MenuFlyoutItem>
-                <MenuFlyoutSeparator />
-                <MenuFlyoutItem Text="Close Tab" Click="OnCloseTabClick">
-                    <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Modifiers="Control" Key="W" />
-                    </MenuFlyoutItem.KeyboardAccelerators>
-                </MenuFlyoutItem>
-                <MenuFlyoutSeparator />
-                <MenuFlyoutItem Text="Exit" Click="OnExitClick" />
-            </MenuBarItem>
+        <!-- Row 0: Modernized single-row Fluent Title Bar (SetTitleBar) -->
+        <Grid x:Name="TitleBarRow" Grid.Row="0" MinHeight="48">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-            <MenuBarItem Title="Edit">
-                <MenuFlyoutItem Text="Undo" Click="OnUndoClick" />
-                <MenuFlyoutItem Text="Redo" Click="OnRedoClick" />
-                <MenuFlyoutSeparator />
-                <MenuFlyoutItem Text="Cut" Click="OnCutClick" />
-                <MenuFlyoutItem Text="Copy" Click="OnCopyClick" />
-                <MenuFlyoutItem Text="Paste" Click="OnPasteClick" />
-                <MenuFlyoutSeparator />
-                <MenuFlyoutItem Text="Select All" Click="OnSelectAllClick" />
-            </MenuBarItem>
+            <!-- Col 0: Burger Menu + App Title + Version/Elevation Badge -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="8,0,6,0">
+                <Button
+                    x:Name="BurgerButton"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Padding="8,6"
+                    ToolTipService.ToolTip="Menu">
+                    <FontIcon Glyph="&#xE700;" FontSize="15" />
+                    <Button.Flyout>
+                        <MenuFlyout x:Name="BurgerFlyout">
+                            <MenuFlyoutItem Text="New Tab" Click="OnNewTabClick" KeyboardAcceleratorTextOverride="Ctrl+N">
+                                <MenuFlyoutItem.Icon><SymbolIcon Symbol="Add" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Open..." Click="OnOpenClick" KeyboardAcceleratorTextOverride="Ctrl+O">
+                                <MenuFlyoutItem.Icon><SymbolIcon Symbol="OpenFile" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Save" Click="OnSaveClick" KeyboardAcceleratorTextOverride="Ctrl+S">
+                                <MenuFlyoutItem.Icon><SymbolIcon Symbol="Save" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Save As..." Click="OnSaveAsClick" KeyboardAcceleratorTextOverride="Ctrl+Shift+S">
+                                <MenuFlyoutItem.Icon><SymbolIcon Symbol="SaveLocal" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="Find..." Click="OnShowFindClick" KeyboardAcceleratorTextOverride="Ctrl+F">
+                                <MenuFlyoutItem.Icon><SymbolIcon Symbol="Find" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Replace..." Click="OnShowReplaceClick" KeyboardAcceleratorTextOverride="Ctrl+H">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8AC;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Find in Files..." Click="OnShowFindInFilesClick" KeyboardAcceleratorTextOverride="Ctrl+Shift+F">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE773;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Run Command / Output..." Click="OnShowOutputClick" KeyboardAcceleratorTextOverride="Ctrl+Shift+B">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE756;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutSubItem x:Name="BurgerThemeMenu" Text="Theme">
+                                <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE790;" /></MenuFlyoutSubItem.Icon>
+                            </MenuFlyoutSubItem>
+                            <MenuFlyoutItem x:Name="BurgerElevateItem" Text="Restart as Administrator" Click="OnElevateClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xEA18;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="About T27..." Click="OnAboutClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE946;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Exit" Click="OnExitClick" KeyboardAcceleratorTextOverride="Alt+F4" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
 
-            <MenuBarItem Title="Search">
-                <MenuFlyoutItem Text="Find..." Click="OnShowFindClick">
-                    <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Modifiers="Control" Key="F" />
-                    </MenuFlyoutItem.KeyboardAccelerators>
-                </MenuFlyoutItem>
-                <MenuFlyoutItem Text="Replace..." Click="OnShowReplaceClick">
-                    <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Modifiers="Control" Key="H" />
-                    </MenuFlyoutItem.KeyboardAccelerators>
-                </MenuFlyoutItem>
-                <MenuFlyoutItem Text="Find in Files..." Click="OnShowFindInFilesClick">
-                    <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Modifiers="Control,Shift" Key="F" />
-                    </MenuFlyoutItem.KeyboardAccelerators>
-                </MenuFlyoutItem>
-                <MenuFlyoutSeparator />
-                <MenuFlyoutItem Text="Find Next" Click="OnFindNextClick">
-                    <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Key="F3" />
-                    </MenuFlyoutItem.KeyboardAccelerators>
-                </MenuFlyoutItem>
-                <MenuFlyoutItem Text="Find Previous" Click="OnFindPrevClick">
-                    <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Modifiers="Shift" Key="F3" />
-                    </MenuFlyoutItem.KeyboardAccelerators>
-                </MenuFlyoutItem>
-            </MenuBarItem>
+                <TextBlock
+                    x:Name="TitleText"
+                    Text="T27 0.1.0"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    FontWeight="SemiBold"
+                    VerticalAlignment="Center" />
 
-            <MenuBarItem Title="View">
-                <ToggleMenuFlyoutItem x:Name="WordWrapMenuItem" Text="Word Wrap" Click="OnToggleWordWrapClick" />
-                <MenuFlyoutSeparator />
-                <MenuFlyoutItem Text="Zoom In" Click="OnZoomInClick" />
-                <MenuFlyoutItem Text="Zoom Out" Click="OnZoomOutClick" />
-                <MenuFlyoutItem Text="Reset Zoom" Click="OnZoomResetClick">
-                    <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Modifiers="Control" Key="Number0" />
-                    </MenuFlyoutItem.KeyboardAccelerators>
-                </MenuFlyoutItem>
-                <MenuFlyoutSeparator />
-                <MenuFlyoutSubItem x:Name="ThemeMenu" Text="Theme" />
-            </MenuBarItem>
+                <Border
+                    x:Name="RightsBadge"
+                    CornerRadius="4"
+                    Padding="7,2"
+                    VerticalAlignment="Center">
+                    <TextBlock
+                        x:Name="BadgeText"
+                        FontSize="11"
+                        Opacity="0.85" />
+                </Border>
+            </StackPanel>
 
-            <MenuBarItem Title="Tools">
-                <MenuFlyoutItem Text="Run Command / Output..." Click="OnShowOutputClick">
-                    <MenuFlyoutItem.KeyboardAccelerators>
-                        <KeyboardAccelerator Modifiers="Control,Shift" Key="B" />
-                    </MenuFlyoutItem.KeyboardAccelerators>
-                </MenuFlyoutItem>
-            </MenuBarItem>
-        </MenuBar>
+            <!-- Col 1: Compact MenuBar -->
+            <MenuBar x:Name="TopMenuBar" Grid.Column="1" VerticalAlignment="Center" Background="Transparent">
+                <MenuBarItem Title="File" AccessKey="F">
+                    <MenuFlyoutItem Text="New Tab" Click="OnNewTabClick">
+                        <MenuFlyoutItem.Icon><SymbolIcon Symbol="Add" /></MenuFlyoutItem.Icon>
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Modifiers="Control" Key="N" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="Open..." Click="OnOpenClick">
+                        <MenuFlyoutItem.Icon><SymbolIcon Symbol="OpenFile" /></MenuFlyoutItem.Icon>
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Modifiers="Control" Key="O" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="Save" Click="OnSaveClick">
+                        <MenuFlyoutItem.Icon><SymbolIcon Symbol="Save" /></MenuFlyoutItem.Icon>
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Modifiers="Control" Key="S" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="Save As..." Click="OnSaveAsClick">
+                        <MenuFlyoutItem.Icon><SymbolIcon Symbol="SaveLocal" /></MenuFlyoutItem.Icon>
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Modifiers="Control,Shift" Key="S" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="Close Tab" Click="OnCloseTabClick">
+                        <MenuFlyoutItem.Icon><SymbolIcon Symbol="Cancel" /></MenuFlyoutItem.Icon>
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Modifiers="Control" Key="W" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem x:Name="MenuElevateItem" Text="Restart as Administrator" Click="OnElevateClick">
+                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xEA18;" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="About T27..." Click="OnAboutClick">
+                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE946;" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="Exit" Click="OnExitClick" KeyboardAcceleratorTextOverride="Alt+F4" />
+                </MenuBarItem>
+
+                <MenuBarItem Title="Edit" AccessKey="E">
+                    <MenuFlyoutItem Text="Undo" Click="OnUndoClick">
+                        <MenuFlyoutItem.Icon><SymbolIcon Symbol="Undo" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="Redo" Click="OnRedoClick">
+                        <MenuFlyoutItem.Icon><SymbolIcon Symbol="Redo" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="Cut" Click="OnCutClick">
+                        <MenuFlyoutItem.Icon><SymbolIcon Symbol="Cut" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="Copy" Click="OnCopyClick">
+                        <MenuFlyoutItem.Icon><SymbolIcon Symbol="Copy" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="Paste" Click="OnPasteClick">
+                        <MenuFlyoutItem.Icon><SymbolIcon Symbol="Paste" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="Select All" Click="OnSelectAllClick">
+                        <MenuFlyoutItem.Icon><SymbolIcon Symbol="SelectAll" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                </MenuBarItem>
+
+                <MenuBarItem Title="Search" AccessKey="S">
+                    <MenuFlyoutItem Text="Find..." Click="OnShowFindClick">
+                        <MenuFlyoutItem.Icon><SymbolIcon Symbol="Find" /></MenuFlyoutItem.Icon>
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Modifiers="Control" Key="F" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="Replace..." Click="OnShowReplaceClick">
+                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8AC;" /></MenuFlyoutItem.Icon>
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Modifiers="Control" Key="H" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="Find in Files..." Click="OnShowFindInFilesClick">
+                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE773;" /></MenuFlyoutItem.Icon>
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Modifiers="Control,Shift" Key="F" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="Find Next" Click="OnFindNextClick">
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Key="F3" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="Find Previous" Click="OnFindPrevClick">
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Modifiers="Shift" Key="F3" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+                </MenuBarItem>
+
+                <MenuBarItem Title="View" AccessKey="V">
+                    <ToggleMenuFlyoutItem x:Name="WordWrapMenuItem" Text="Word Wrap" Click="OnToggleWordWrapClick" />
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutItem Text="Zoom In" Click="OnZoomInClick">
+                        <MenuFlyoutItem.Icon><SymbolIcon Symbol="ZoomIn" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="Zoom Out" Click="OnZoomOutClick">
+                        <MenuFlyoutItem.Icon><SymbolIcon Symbol="ZoomOut" /></MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutItem Text="Reset Zoom" Click="OnZoomResetClick">
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Modifiers="Control" Key="Number0" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+                    <MenuFlyoutSeparator />
+                    <MenuFlyoutSubItem x:Name="ThemeMenu" Text="Theme">
+                        <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE790;" /></MenuFlyoutSubItem.Icon>
+                    </MenuFlyoutSubItem>
+                </MenuBarItem>
+
+                <MenuBarItem Title="Tools" AccessKey="T">
+                    <MenuFlyoutItem Text="Run Command / Output..." Click="OnShowOutputClick">
+                        <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE756;" /></MenuFlyoutItem.Icon>
+                        <MenuFlyoutItem.KeyboardAccelerators>
+                            <KeyboardAccelerator Modifiers="Control,Shift" Key="B" />
+                        </MenuFlyoutItem.KeyboardAccelerators>
+                    </MenuFlyoutItem>
+                </MenuBarItem>
+            </MenuBar>
+
+            <!-- Col 2: Icon Toolbar (left-aligned so remaining space drags the window) -->
+            <StackPanel
+                x:Name="ToolBarPanel"
+                Grid.Column="2"
+                Orientation="Horizontal"
+                Spacing="2"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                Margin="8,0,8,0">
+                <Button Background="Transparent" BorderThickness="0" Padding="7,6" Click="OnNewTabClick" ToolTipService.ToolTip="New Tab (Ctrl+N)">
+                    <FontIcon Glyph="&#xE710;" FontSize="14" />
+                </Button>
+                <Button Background="Transparent" BorderThickness="0" Padding="7,6" Click="OnOpenClick" ToolTipService.ToolTip="Open File (Ctrl+O)">
+                    <FontIcon Glyph="&#xE8E5;" FontSize="14" />
+                </Button>
+                <Button Background="Transparent" BorderThickness="0" Padding="7,6" Click="OnSaveClick" ToolTipService.ToolTip="Save (Ctrl+S)">
+                    <FontIcon Glyph="&#xE74E;" FontSize="14" />
+                </Button>
+
+                <Border Width="1" Height="18" Margin="4,0" Opacity="0.25" Background="{ThemeResource TextFillColorPrimaryBrush}" />
+
+                <Button Background="Transparent" BorderThickness="0" Padding="7,6" Click="OnUndoClick" ToolTipService.ToolTip="Undo (Ctrl+Z)">
+                    <FontIcon Glyph="&#xE7A7;" FontSize="14" />
+                </Button>
+                <Button Background="Transparent" BorderThickness="0" Padding="7,6" Click="OnRedoClick" ToolTipService.ToolTip="Redo (Ctrl+Y)">
+                    <FontIcon Glyph="&#xE7A6;" FontSize="14" />
+                </Button>
+
+                <Border Width="1" Height="18" Margin="4,0" Opacity="0.25" Background="{ThemeResource TextFillColorPrimaryBrush}" />
+
+                <Button Background="Transparent" BorderThickness="0" Padding="7,6" Click="OnShowFindClick" ToolTipService.ToolTip="Find (Ctrl+F)">
+                    <FontIcon Glyph="&#xE721;" FontSize="14" />
+                </Button>
+                <Button Background="Transparent" BorderThickness="0" Padding="7,6" Click="OnShowFindInFilesClick" ToolTipService.ToolTip="Find in Files (Ctrl+Shift+F)">
+                    <FontIcon Glyph="&#xE773;" FontSize="14" />
+                </Button>
+                <ToggleButton x:Name="WordWrapToolbarToggle" Background="Transparent" BorderThickness="0" Padding="7,6" Click="OnToggleWordWrapToolbarClick" ToolTipService.ToolTip="Toggle Word Wrap">
+                    <FontIcon Glyph="&#xE8AB;" FontSize="14" />
+                </ToggleButton>
+                <Button Background="Transparent" BorderThickness="0" Padding="7,6" Click="OnShowOutputClick" ToolTipService.ToolTip="Run Command / Output (Ctrl+Shift+B)">
+                    <FontIcon Glyph="&#xE756;" FontSize="14" />
+                </Button>
+            </StackPanel>
+
+            <!-- Col 3: Run as administrator (shown when not elevated) -->
+            <Button
+                x:Name="ElevateButton"
+                Grid.Column="3"
+                Click="OnElevateClick"
+                Visibility="Collapsed"
+                VerticalAlignment="Center"
+                Margin="0,2,8,2"
+                ToolTipService.ToolTip="Restart T27 as administrator to edit protected system files">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xEA18;" FontSize="15" />
+                    <TextBlock Text="Run as administrator" FontSize="12" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+
+            <!-- Col 4: Spacer under native Min/Max/Close caption buttons -->
+            <Border Grid.Column="4" x:Name="CaptionInset" Width="138" />
+        </Grid>
 
         <!-- Row 1: Inline Find / Replace Bar -->
         <Border
@@ -180,7 +358,6 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- Panel Header + Controls -->
                 <Grid Grid.Row="0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -193,7 +370,6 @@
                         <Button x:Name="PanelOutputTabBtn" Content="Output" Click="OnShowOutputClick" />
                     </StackPanel>
 
-                    <!-- Find in Files Controls -->
                     <StackPanel x:Name="FindInFilesControls" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0">
                         <TextBox x:Name="FifQueryBox" Width="200" PlaceholderText="Search text..." />
                         <TextBox x:Name="FifFolderBox" Width="260" PlaceholderText="Folder path..." />
@@ -201,7 +377,6 @@
                         <TextBlock x:Name="FifStatusText" VerticalAlignment="Center" FontSize="12" Margin="6,0,0,0" />
                     </StackPanel>
 
-                    <!-- Output Controls -->
                     <StackPanel x:Name="OutputControls" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0" Visibility="Collapsed">
                         <TextBox x:Name="CommandBox" Width="380" PlaceholderText="Command (e.g. just build)..." />
                         <Button Content="Run" Click="OnRunCommandClick" />
@@ -211,7 +386,6 @@
                     <Button Grid.Column="2" Content="Close" Click="OnCloseBottomPanelClick" />
                 </Grid>
 
-                <!-- Results / Output List -->
                 <ListView
                     x:Name="BottomResultsList"
                     Grid.Row="1"
