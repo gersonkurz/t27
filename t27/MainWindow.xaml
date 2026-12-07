@@ -9,23 +9,43 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid Padding="24" RowSpacing="8" VerticalAlignment="Center" HorizontalAlignment="Center">
+    <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock
+        <Border
+            x:Name="EditorHost"
             Grid.Row="0"
-            Text="T27"
-            Style="{StaticResource TitleLargeTextBlockStyle}"
-            HorizontalAlignment="Center" />
+            Background="#1D1F21" />
 
-        <TextBlock
-            x:Name="StatusText"
+        <Grid
             Grid.Row="1"
-            Style="{StaticResource BodyTextBlockStyle}"
-            Opacity="0.8"
-            HorizontalAlignment="Center" />
+            Padding="12,4"
+            Background="#282A2E"
+            BorderBrush="#373B41"
+            BorderThickness="0,1,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock
+                x:Name="StatusText"
+                Grid.Column="0"
+                FontFamily="Cascadia Mono"
+                FontSize="12"
+                Foreground="#C5C8C6"
+                VerticalAlignment="Center" />
+
+            <TextBlock
+                x:Name="CaretText"
+                Grid.Column="1"
+                FontFamily="Cascadia Mono"
+                FontSize="12"
+                Foreground="#969896"
+                VerticalAlignment="Center" />
+        </Grid>
     </Grid>
 </Window>
